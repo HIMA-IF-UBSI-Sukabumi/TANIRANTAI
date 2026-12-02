@@ -1,0 +1,54 @@
+<?php
+
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+Route::get('/', function () {
+    return Inertia::render('Welcome');
+})->name('home');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'store']);
+    Route::get('/register', [RegisterController::class, 'create'])->name('register');
+    Route::post('/register', [RegisterController::class, 'store']);
+});
+
+Route::post('/logout', [LoginController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('logout');
+
+// Admin Routes
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/disputes', fn () => Inertia::render('Admin/DisputeResolution'))->name('disputes');
+    Route::get('/hub-verification', fn () => Inertia::render('Admin/HubVerification'))->name('hub-verification');
+    Route::get('/escrow-ledger', fn () => Inertia::render('Admin/EscrowLedger'))->name('escrow-ledger');
+});
+
+// Buyer Routes
+Route::middleware(['auth', 'role:buyer'])->prefix('buyer')->name('buyer.')->group(function () {
+    Route::get('/catalog', fn () => Inertia::render('Buyer/Catalog'))->name('catalog');
+    Route::get('/orders', fn () => Inertia::render('Buyer/MyOrders'))->name('orders');
+    Route::get('/orders/{id}', fn (string $id) => Inertia::render('Buyer/OrderDetail', ['orderId' => $id]))->name('orders.show');
+    Route::get('/history', fn () => Inertia::render('Buyer/OrderHistory'))->name('history');
+    Route::get('/profile', fn () => Inertia::render('Buyer/BusinessProfile'))->name('profile');
+});
+
+// Farmer Routes
+Route::middleware(['auth', 'role:farmer'])->prefix('farmer')->name('farmer.')->group(function () {
+    Route::get('/dashboard', fn () => Inertia::render('Farmer/Dashboard'))->name('dashboard');
+    Route::get('/listings/create', fn () => Inertia::render('Farmer/CreateListing'))->name('listings.create');
+    Route::get('/orders', fn () => Inertia::render('Farmer/IncomingOrders'))->name('orders');
+    Route::get('/payout-account', fn () => Inertia::render('Farmer/PayoutAccount'))->name('payout-account');
+});
+
+// Gapoktan Hub Routes
+Route::middleware(['auth', 'role:gapoktan_admin'])->prefix('gapoktan')->name('gapoktan.')->group(function () {
+    Route::get('/stock-incoming', fn () => Inertia::render('Gapoktan/StockIncoming'))->name('stock-incoming');
+    Route::get('/qc-inspection', fn () => Inertia::render('Gapoktan/QcInspection'))->name('qc-inspection');
+    Route::get('/deliveries', fn () => Inertia::render('Gapoktan/DeliveryManagement'))->name('deliveries');
+    Route::get('/deliveries/{id}', fn (string $id) => Inertia::render('Gapoktan/DeliveryDetail', ['orderId' => $id]))->name('deliveries.show');
+    Route::get('/commission-report', fn () => Inertia::render('Gapoktan/CommissionReport'))->name('commission-report');
+});

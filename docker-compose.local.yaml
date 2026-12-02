@@ -1,0 +1,99 @@
+services:
+  postgres:
+    restart: always
+    container_name: tanirantai.postgres.local
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-tanirantai_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      POSTGRES_DB: ${DB_DATABASE:-tanirantai}
+    ports:
+      - "${DB_EXTERNAL_PORT:-5432}:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks:
+      - tanirantai
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-tanirantai_user} -d ${DB_DATABASE:-tanirantai}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    restart: always
+    container_name: tanirantai.web.local
+    build:
+      context: .
+      dockerfile: ops/local/Dockerfile
+    image: ${DOCKER_REGISTRY:-tanirantai}/web:${IMAGE_VERSION:-local}
+    user: "${UID:-1000}:${GID:-1000}"
+    ports:
+      - "${DOCKER_PORT:-127.0.0.1:8000}:8000"
+      - "${VITE_PORT:-5173}:5173"
+    volumes:
+      - .:/opt/apps/tanirantai
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - tanirantai
+
+  queue:
+    restart: always
+    container_name: tanirantai.queue.local
+    image: ${DOCKER_REGISTRY:-tanirantai}/web:${IMAGE_VERSION:-local}
+    pull_policy: never
+    command: ["sh", "/opt/apps/tanirantai/ops/queue.sh"]
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - .:/opt/apps/tanirantai
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      web:
+        condition: service_started
+    networks:
+      - tanirantai
+
+  scheduler:
+    restart: always
+    container_name: tanirantai.scheduler.local
+    image: ${DOCKER_REGISTRY:-tanirantai}/web:${IMAGE_VERSION:-local}
+    pull_policy: never
+    command: ["php", "artisan", "schedule:work"]
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - .:/opt/apps/tanirantai
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      web:
+        condition: service_started
+    networks:
+      - tanirantai
+
+  adminer:
+    restart: always
+    container_name: tanirantai.adminer.local
+    image: adminer:latest
+    ports:
+      - "${ADMINER_PORT:-8080}:8080"
+    depends_on:
+      - postgres
+    networks:
+      - tanirantai
+
+networks:
+  tanirantai:
+    name: tanirantai.local
+    driver: bridge
+
+volumes:
+  postgres:
+    name: tanirantai.postgres.local
