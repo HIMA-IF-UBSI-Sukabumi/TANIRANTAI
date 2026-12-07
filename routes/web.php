@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Buyer\PreOrderController;
+use App\Http\Controllers\Farmer\HarvestListingController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -29,7 +31,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
 // Buyer Routes
 Route::middleware(['auth', 'role:buyer'])->prefix('buyer')->name('buyer.')->group(function () {
-    Route::get('/catalog', fn () => Inertia::render('Buyer/Catalog'))->name('catalog');
+    Route::get('/catalog', [PreOrderController::class, 'catalog'])->name('catalog');
+    Route::post('/pre-orders', [PreOrderController::class, 'store'])->name('pre-orders.store');
     Route::get('/orders', fn () => Inertia::render('Buyer/MyOrders'))->name('orders');
     Route::get('/orders/{id}', fn (string $id) => Inertia::render('Buyer/OrderDetail', ['orderId' => $id]))->name('orders.show');
     Route::get('/history', fn () => Inertia::render('Buyer/OrderHistory'))->name('history');
@@ -38,8 +41,11 @@ Route::middleware(['auth', 'role:buyer'])->prefix('buyer')->name('buyer.')->grou
 
 // Farmer Routes
 Route::middleware(['auth', 'role:farmer'])->prefix('farmer')->name('farmer.')->group(function () {
-    Route::get('/dashboard', fn () => Inertia::render('Farmer/Dashboard'))->name('dashboard');
-    Route::get('/listings/create', fn () => Inertia::render('Farmer/CreateListing'))->name('listings.create');
+    Route::get('/dashboard', [HarvestListingController::class, 'dashboard'])->name('dashboard');
+    Route::get('/listings/create', [HarvestListingController::class, 'create'])->name('listings.create');
+    Route::post('/listings', [HarvestListingController::class, 'store'])->name('listings.store');
+    Route::put('/listings/{listing}', [HarvestListingController::class, 'update'])->name('listings.update');
+    Route::delete('/listings/{listing}', [HarvestListingController::class, 'destroy'])->name('listings.destroy');
     Route::get('/orders', fn () => Inertia::render('Farmer/IncomingOrders'))->name('orders');
     Route::get('/payout-account', fn () => Inertia::render('Farmer/PayoutAccount'))->name('payout-account');
 });
