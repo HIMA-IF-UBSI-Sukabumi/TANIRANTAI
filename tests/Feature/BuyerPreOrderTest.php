@@ -64,10 +64,12 @@ class BuyerPreOrderTest extends TestCase
             ], 200),
         ]);
 
-        $response = $this->actingAs($buyer)->post(route('buyer.pre-orders.store'), [
-            'harvest_listing_id' => $listing->id,
-            'quantity_kg' => '10.00',
-        ]);
+        $response = $this->actingAs($buyer)
+            ->withHeaders(['X-Inertia' => 'true'])
+            ->post(route('buyer.pre-orders.store'), [
+                'harvest_listing_id' => $listing->id,
+                'quantity_kg' => '10.00',
+            ]);
 
         $response->assertStatus(409)
             ->assertHeader('X-Inertia-Location', 'https://checkout.xendit.co/web/inv_test_123');
@@ -105,10 +107,12 @@ class BuyerPreOrderTest extends TestCase
             'invoice_url' => 'https://checkout.xendit.co/web/inv_partial',
         ], 200)]);
 
-        $this->actingAs($buyer)->post(route('buyer.pre-orders.store'), [
-            'harvest_listing_id' => $listing->id,
-            'quantity_kg' => '3.25',
-        ])->assertStatus(409);
+        $this->actingAs($buyer)
+            ->withHeaders(['X-Inertia' => 'true'])
+            ->post(route('buyer.pre-orders.store'), [
+                'harvest_listing_id' => $listing->id,
+                'quantity_kg' => '3.25',
+            ])->assertStatus(409);
 
         $this->assertDatabaseHas('harvest_listings', [
             'id' => $listing->id,

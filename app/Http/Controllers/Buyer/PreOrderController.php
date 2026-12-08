@@ -49,7 +49,7 @@ class PreOrderController extends Controller
         ]);
     }
 
-    public function store(Request $request, XenditService $xenditService): Response|RedirectResponse
+    public function store(Request $request, XenditService $xenditService): Response
     {
         $validated = $request->validate([
             'harvest_listing_id' => ['required', 'uuid', 'exists:harvest_listings,id'],
