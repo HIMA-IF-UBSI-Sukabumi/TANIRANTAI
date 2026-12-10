@@ -4,6 +4,8 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Buyer\PreOrderController;
 use App\Http\Controllers\Farmer\HarvestListingController;
+use App\Http\Controllers\Gapoktan\DeliveryProofController;
+use App\Http\Controllers\Gapoktan\HubQcController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -57,4 +59,7 @@ Route::middleware(['auth', 'role:gapoktan_admin'])->prefix('gapoktan')->name('ga
     Route::get('/deliveries', fn () => Inertia::render('Gapoktan/DeliveryManagement'))->name('deliveries');
     Route::get('/deliveries/{id}', fn (string $id) => Inertia::render('Gapoktan/DeliveryDetail', ['orderId' => $id]))->name('deliveries.show');
     Route::get('/commission-report', fn () => Inertia::render('Gapoktan/CommissionReport'))->name('commission-report');
+    Route::post('/orders/{order}/qc', [HubQcController::class, 'qc'])->name('orders.qc');
+    Route::post('/orders/{order}/in-transit', [DeliveryProofController::class, 'inTransit'])->name('orders.in-transit');
+    Route::post('/orders/{order}/deliver', [DeliveryProofController::class, 'deliver'])->name('orders.deliver');
 });
