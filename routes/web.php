@@ -6,6 +6,7 @@ use App\Http\Controllers\Buyer\OrderConfirmationController;
 use App\Http\Controllers\Buyer\PreOrderController;
 use App\Http\Controllers\DisputeController;
 use App\Http\Controllers\Farmer\HarvestListingController;
+use App\Http\Controllers\Farmer\FarmerPortalController;
 use App\Http\Controllers\Gapoktan\DeliveryProofController;
 use App\Http\Controllers\Gapoktan\HubQcController;
 use Illuminate\Support\Facades\Route;
@@ -48,13 +49,15 @@ Route::middleware(['auth', 'role:buyer'])->prefix('buyer')->name('buyer.')->grou
 
 // Farmer Routes
 Route::middleware(['auth', 'role:farmer'])->prefix('farmer')->name('farmer.')->group(function () {
-    Route::get('/dashboard', [HarvestListingController::class, 'dashboard'])->name('dashboard');
-    Route::get('/listings/create', [HarvestListingController::class, 'create'])->name('listings.create');
-    Route::post('/listings', [HarvestListingController::class, 'store'])->name('listings.store');
-    Route::put('/listings/{listing}', [HarvestListingController::class, 'update'])->name('listings.update');
-    Route::delete('/listings/{listing}', [HarvestListingController::class, 'destroy'])->name('listings.destroy');
-    Route::get('/orders', fn () => Inertia::render('Farmer/IncomingOrders'))->name('orders');
-    Route::get('/payout-account', fn () => Inertia::render('Farmer/PayoutAccount'))->name('payout-account');
+    Route::get('/dashboard', [FarmerPortalController::class, 'dashboard'])->name('dashboard');
+    Route::get('/listings/create', [FarmerPortalController::class, 'createListing'])->name('listings.create');
+    Route::post('/listings', [FarmerPortalController::class, 'storeListing'])->name('listings.store');
+    Route::put('/listings/{listing}', [FarmerPortalController::class, 'updateListing'])->name('listings.update');
+    Route::post('/listings/{listing}/cancel', [FarmerPortalController::class, 'cancelListing'])->name('listings.cancel');
+    Route::get('/orders', [FarmerPortalController::class, 'incomingOrders'])->name('orders');
+    Route::post('/orders/{order}/mark-harvested', [FarmerPortalController::class, 'markHarvested'])->name('orders.mark-harvested');
+    Route::get('/payout-account', [FarmerPortalController::class, 'payoutAccount'])->name('payout-account');
+    Route::put('/payout-account', [FarmerPortalController::class, 'updatePayoutAccount'])->name('payout-account.update');
 });
 
 // Gapoktan Hub Routes
