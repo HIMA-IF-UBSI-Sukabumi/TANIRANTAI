@@ -19,6 +19,7 @@ class Dispute extends Model
         'evidence_photo_url',
         'status',
         'refund_amount_buyer',
+        'xendit_refund_id',
         'admin_notes',
         'resolved_at',
     ];

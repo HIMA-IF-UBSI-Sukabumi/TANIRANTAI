@@ -139,4 +139,36 @@ class XenditService
             }
         }
     }
+
+    public function refundToOriginalPayment(PreOrder $order, string $amount, string $idempotencyKey): string
+    {
+        $apiKey = config('services.xendit.secret_key');
+
+        if (! is_string($apiKey) || $apiKey === '') {
+            throw new RuntimeException('Xendit secret key is not configured.');
+        }
+
+        if (! is_string($order->xendit_payment_id) || $order->xendit_payment_id === '') {
+            throw new RuntimeException("Order {$order->id} does not have a Xendit payment ID for an original-payment refund.");
+        }
+
+        $response = Http::withBasicAuth($apiKey, '')
+            ->withHeaders(['Idempotency-key' => $idempotencyKey])
+            ->acceptJson()
+            ->connectTimeout(3)
+            ->timeout(10)
+            ->post('https://api.xendit.co/refunds', [
+                'payment_id' => $order->xendit_payment_id,
+                'amount' => (int) round((float) $amount),
+                'reason' => 'REQUESTED_BY_CUSTOMER',
+            ])
+            ->throw()
+            ->json();
+
+        if (! is_array($response) || ! isset($response['id'])) {
+            throw new RuntimeException('Xendit returned an incomplete refund response.');
+        }
+
+        return (string) $response['id'];
+    }
 }

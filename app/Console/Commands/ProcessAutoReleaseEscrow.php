@@ -37,6 +37,10 @@ class ProcessAutoReleaseEscrow extends Command
                         ->where('delivered_at', '<=', now()->subHours(12));
                 })->orWhere(function ($completedQuery): void {
                     $completedQuery->where('status', 'COMPLETED')
+                        ->whereDoesntHave('dispute', function ($disputeQuery): void {
+                            $disputeQuery->where('status', 'RESOLVED_REFUND')
+                                ->whereNull('xendit_refund_id');
+                        })
                         ->whereHas('escrowAndPayoutLedgers', function ($ledgerQuery): void {
                             $ledgerQuery->whereIn('recipient_type', ['FARMER', 'GAPOKTAN'])
                                 ->where('payout_status', '!=', 'COMPLETED');

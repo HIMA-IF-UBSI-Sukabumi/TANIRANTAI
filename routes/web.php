@@ -4,6 +4,8 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Buyer\OrderConfirmationController;
 use App\Http\Controllers\Buyer\PreOrderController;
+use App\Http\Controllers\DisputeController;
+use App\Http\Controllers\Farmer\HarvestListingController;
 use App\Http\Controllers\Farmer\FarmerPortalController;
 use App\Http\Controllers\Gapoktan\DeliveryProofController;
 use App\Http\Controllers\Gapoktan\HubQcController;
@@ -28,6 +30,7 @@ Route::post('/logout', [LoginController::class, 'destroy'])
 // Admin Routes
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/disputes', fn () => Inertia::render('Admin/DisputeResolution'))->name('disputes');
+    Route::post('/disputes/{dispute}/resolve', [DisputeController::class, 'resolve'])->name('disputes.resolve');
     Route::get('/hub-verification', fn () => Inertia::render('Admin/HubVerification'))->name('hub-verification');
     Route::get('/escrow-ledger', fn () => Inertia::render('Admin/EscrowLedger'))->name('escrow-ledger');
 });
@@ -37,6 +40,7 @@ Route::middleware(['auth', 'role:buyer'])->prefix('buyer')->name('buyer.')->grou
     Route::get('/catalog', [PreOrderController::class, 'catalog'])->name('catalog');
     Route::post('/pre-orders', [PreOrderController::class, 'store'])->name('pre-orders.store');
     Route::post('/orders/{order}/confirm', [OrderConfirmationController::class, 'confirm'])->name('orders.confirm');
+    Route::post('/orders/{order}/dispute', [DisputeController::class, 'store'])->name('orders.dispute');
     Route::get('/orders', fn () => Inertia::render('Buyer/MyOrders'))->name('orders');
     Route::get('/orders/{id}', fn (string $id) => Inertia::render('Buyer/OrderDetail', ['orderId' => $id]))->name('orders.show');
     Route::get('/history', fn () => Inertia::render('Buyer/OrderHistory'))->name('history');
