@@ -24,6 +24,7 @@ class PreOrder extends Model
         'grand_total',
         'status',
         'xendit_invoice_id',
+        'xendit_payment_id',
         'xendit_payment_url',
         'delivered_at',
         'completed_at',

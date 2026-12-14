@@ -32,6 +32,7 @@ class XenditWebhookController extends Controller
         $validated = $request->validate([
             'external_id' => ['required', 'string', 'max:255'],
             'status' => ['required', 'string', 'max:50'],
+            'payment_id' => ['nullable', 'string', 'max:255'],
         ]);
 
         if ($validated['status'] !== 'PAID') {
@@ -85,7 +86,10 @@ class XenditWebhookController extends Controller
                 ]);
             }
 
-            $preOrder->update(['status' => 'PRE_ORDERED']);
+            $preOrder->update([
+                'status' => 'PRE_ORDERED',
+                'xendit_payment_id' => $validated['payment_id'] ?? null,
+            ]);
 
             return true;
         });

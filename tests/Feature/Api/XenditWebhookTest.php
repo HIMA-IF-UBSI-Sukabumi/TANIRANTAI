@@ -26,6 +26,7 @@ class XenditWebhookTest extends TestCase
             ->postJson(route('webhooks.xendit'), [
                 'external_id' => $preOrder->order_code,
                 'status' => 'PAID',
+                'payment_id' => 'pay_webhook_test',
             ]);
 
         $response->assertOk()
@@ -33,6 +34,7 @@ class XenditWebhookTest extends TestCase
         $this->assertDatabaseHas('pre_orders', [
             'id' => $preOrder->id,
             'status' => 'PRE_ORDERED',
+            'xendit_payment_id' => 'pay_webhook_test',
         ]);
         $this->assertDatabaseCount('escrow_and_payout_ledgers', 3);
         $this->assertDatabaseHas('escrow_and_payout_ledgers', [
