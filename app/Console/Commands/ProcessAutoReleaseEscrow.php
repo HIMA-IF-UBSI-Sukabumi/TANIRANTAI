@@ -2,8 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Models\PreOrder;
+use App\Services\XenditService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class ProcessAutoReleaseEscrow extends Command
 {
@@ -20,10 +24,62 @@ class ProcessAutoReleaseEscrow extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): int
+    public function handle(XenditService $xenditService): int
     {
-        Log::info('ProcessAutoReleaseEscrow: checked delivered orders eligible for 12-hour auto-release.');
-        $this->info('Escrow auto-release check completed.');
+        $releasedOrders = 0;
+        $failedOrders = 0;
+
+        PreOrder::query()
+            ->where(function ($query): void {
+                $query->where(function ($deliveredQuery): void {
+                    $deliveredQuery->where('status', 'DELIVERED')
+                        ->whereNotNull('delivered_at')
+                        ->where('delivered_at', '<=', now()->subHours(12));
+                })->orWhere(function ($completedQuery): void {
+                    $completedQuery->where('status', 'COMPLETED')
+                        ->whereHas('escrowAndPayoutLedgers', function ($ledgerQuery): void {
+                            $ledgerQuery->whereIn('recipient_type', ['FARMER', 'GAPOKTAN'])
+                                ->where('payout_status', '!=', 'COMPLETED');
+                        });
+                });
+            })
+            ->with(['escrowAndPayoutLedgers', 'harvestListing.farmerProfile', 'harvestListing.gapoktanHub'])
+            ->chunkById(100, function ($orders) use ($xenditService, &$releasedOrders, &$failedOrders): void {
+                foreach ($orders as $order) {
+                    try {
+                        DB::transaction(function () use ($order): void {
+                            $lockedOrder = PreOrder::query()
+                                ->whereKey($order->getKey())
+                                ->lockForUpdate()
+                                ->firstOrFail();
+
+                            if ($lockedOrder->status === 'DELIVERED') {
+                                $lockedOrder->update([
+                                    'status' => 'COMPLETED',
+                                    'completed_at' => now(),
+                                ]);
+                            }
+                        });
+
+                        $xenditService->disburseToFarmerAndHub($order);
+                        $releasedOrders++;
+                    } catch (Throwable $exception) {
+                        $failedOrders++;
+                        Log::error('Escrow auto-release failed.', [
+                            'pre_order_id' => $order->id,
+                            'exception' => $exception->getMessage(),
+                        ]);
+                    }
+                }
+            });
+
+        $this->info("Escrow auto-release processed {$releasedOrders} order(s).");
+
+        if ($failedOrders > 0) {
+            $this->error("Escrow auto-release failed for {$failedOrders} order(s).");
+
+            return self::FAILURE;
+        }
 
         return self::SUCCESS;
     }
