@@ -33,60 +33,8 @@ export interface AdminDisputeItem {
 }
 
 interface DisputeResolutionProps {
-    disputes?: AdminDisputeItem[];
+    disputes: AdminDisputeItem[];
 }
-
-const SAMPLE_DISPUTES: AdminDisputeItem[] = [
-    {
-        id: 'disp-1',
-        order_code: 'TR-20261201-8X9A',
-        commodity_name: 'Tomat Servo Grade A',
-        quantity_kg: 200,
-        buyer_business_name: 'Kopi Nusantara',
-        farmer_name: 'Budi Santoso',
-        hub_name: 'Gapoktan Tani Makmur',
-        grand_total: 2300000,
-        max_refundable_amount: 2200000,
-        reason_category: 'DAMAGED_GOODS',
-        description:
-            'Klaim Buyer: Sekitar 20 kg tomat pada lapisan krat terbawah mengalami memar akibat guncangan selama pengiriman.',
-        evidence_photo_url:
-            'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
-        qc_photo_url:
-            'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80',
-        qc_notes:
-            '200 kg Tomat Servo lolos sortir visual Grade A, dikemas dalam 8 krat plastik berventilasi.',
-        qc_inspected_at: '2026-12-01T06:30:00Z',
-        status: 'PENDING_REVIEW',
-        refund_amount_buyer: 0,
-        admin_notes: null,
-        created_at: '2026-12-01T11:15:00Z',
-    },
-    {
-        id: 'disp-2',
-        order_code: 'TR-20261128-44K2',
-        commodity_name: 'Cabai Keriting Merah',
-        quantity_kg: 100,
-        buyer_business_name: 'Resto Sunda Rasa',
-        farmer_name: 'Slamet Riyadi',
-        hub_name: 'Gapoktan Subur Rahayu',
-        grand_total: 3500000,
-        max_refundable_amount: 3400000,
-        reason_category: 'QUANTITY_SHORTAGE',
-        description:
-            'Selisih timbangan ulang saat bongkar muat sebesar 4 kg dari kontrak 100 kg.',
-        evidence_photo_url:
-            'https://images.unsplash.com/photo-1588252303782-cb80119abd6d?auto=format&fit=crop&w=800&q=80',
-        qc_photo_url:
-            'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=800&q=80',
-        qc_notes: 'Timbangan digital Hub menunjukkan 100.4 kg nett Grade A.',
-        qc_inspected_at: '2026-11-28T07:00:00Z',
-        status: 'RESOLVED_REFUND',
-        refund_amount_buyer: 140000,
-        admin_notes: 'Disetujui partial refund 4 kg sesuai bukti timbang ulang.',
-        created_at: '2026-11-28T13:10:00Z',
-    },
-];
 
 const REASON_LABELS: Record<DisputeReasonCategory, string> = {
     QUALITY_MISMATCH: 'Kualitas Tidak Sesuai',
@@ -133,7 +81,7 @@ function formatDateTimeId(dateString: string | null): string {
 export default function DisputeResolution({
     disputes,
 }: DisputeResolutionProps) {
-    const disputeList = disputes ?? SAMPLE_DISPUTES;
+    const disputeList = disputes;
     const [selectedId, setSelectedId] = useState<string>(
         disputeList[0]?.id ?? ''
     );
@@ -145,9 +93,7 @@ export default function DisputeResolution({
         [disputeList, selectedId]
     );
 
-    const defaultRefund = activeDispute
-        ? Math.round(activeDispute.grand_total * 0.1)
-        : 0;
+    const defaultRefund = activeDispute?.refund_amount_buyer?.toString() ?? '';
 
     const { data, setData, post, processing, errors, setError, clearErrors } =
         useForm({
@@ -163,7 +109,7 @@ export default function DisputeResolution({
         clearErrors();
         setData({
             decision: 'RESOLVED_REFUND',
-            refund_amount_buyer: Math.round(item.grand_total * 0.1),
+            refund_amount_buyer: item.refund_amount_buyer?.toString() ?? '',
             admin_notes: item.admin_notes ?? '',
         });
     };
@@ -427,6 +373,11 @@ export default function DisputeResolution({
                                     </p>
                                 </button>
                             </div>
+                            {errors.decision && (
+                                <p className="mt-1 text-xs text-red-600">
+                                    {errors.decision}
+                                </p>
+                            )}
 
                             {data.decision === 'RESOLVED_REFUND' && (
                                 <div className="bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg p-4 space-y-3">
@@ -452,7 +403,7 @@ export default function DisputeResolution({
                                                             Math.round(
                                                                 activeDispute.grand_total *
                                                                     ratio
-                                                            )
+                                                            ).toString()
                                                         )
                                                     }
                                                     className="px-2 py-0.5 rounded border border-[#E5E7EB] bg-white text-[11px] font-medium text-gray-700 hover:border-[#15803D] cursor-pointer"
@@ -480,7 +431,7 @@ export default function DisputeResolution({
                                             clearErrors('refund_amount_buyer');
                                             setData(
                                                 'refund_amount_buyer',
-                                                Number(e.target.value)
+                                                e.target.value
                                             );
                                         }}
                                         className="w-full h-10 px-3 text-sm font-semibold bg-white border border-[#D1D5DB] rounded-md focus:border-[#15803D] focus:outline-none tabular-nums"
@@ -525,6 +476,11 @@ export default function DisputeResolution({
                                     placeholder="Tuliskan dasar pertimbangan keputusan mediasi..."
                                     className="mt-1.5 block w-full p-3 text-sm bg-white border border-[#D1D5DB] rounded-lg focus:border-[#15803D] focus:outline-none"
                                 />
+                                {errors.admin_notes && (
+                                    <p className="mt-1 text-xs text-red-600">
+                                        {errors.admin_notes}
+                                    </p>
+                                )}
                             </div>
 
                             {activeDispute.status === 'PENDING_REVIEW' ? (

@@ -17,48 +17,15 @@ export interface GapoktanDeliveryOrder {
 }
 
 interface DeliveryManagementProps {
-    deliveries?: GapoktanDeliveryOrder[];
+    deliveries: GapoktanDeliveryOrder[];
 }
-
-const SAMPLE_DELIVERIES: GapoktanDeliveryOrder[] = [
-    {
-        id: 'deliv-1',
-        order_code: 'TR-20261203-11C2',
-        commodity_name: 'Cabai Keriting Merah',
-        quantity_kg: 100,
-        buyer_business_name: 'Resto Sunda Rasa',
-        outlet_address: 'Jl. Raya Cianjur No. 42, Cianjur',
-        status: 'IN_TRANSIT',
-        courier_name: 'Dedi Kurniawan (Pikap L300)',
-    },
-    {
-        id: 'deliv-2',
-        order_code: 'TR-20261204-55E1',
-        commodity_name: 'Buncis Kenya Ekspor',
-        quantity_kg: 150,
-        buyer_business_name: 'Kopi Nusantara',
-        outlet_address: 'Jl. Braga No. 88, Kota Bandung',
-        status: 'QC_VERIFIED',
-        courier_name: null,
-    },
-    {
-        id: 'deliv-3',
-        order_code: 'TR-20261201-8X9A',
-        commodity_name: 'Tomat Servo Grade A',
-        quantity_kg: 200,
-        buyer_business_name: 'Hotel Grand Indah',
-        outlet_address: 'Jl. Dago No. 120, Kota Bandung',
-        status: 'DELIVERED',
-        courier_name: 'Asep Suryana (Van Box)',
-    },
-];
 
 type DeliveryTab = 'all' | 'QC_VERIFIED' | 'IN_TRANSIT' | 'DELIVERED';
 
 export default function DeliveryManagement({
     deliveries,
 }: DeliveryManagementProps) {
-    const deliveryList = deliveries ?? SAMPLE_DELIVERIES;
+    const deliveryList = deliveries;
     const [activeTab, setActiveTab] = useState<DeliveryTab>('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [dispatchingId, setDispatchingId] = useState<string | null>(null);

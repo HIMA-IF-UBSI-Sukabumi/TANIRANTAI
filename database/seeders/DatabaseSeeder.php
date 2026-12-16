@@ -350,6 +350,7 @@ class DatabaseSeeder extends Seeder
                     'grand_total' => $farmerAmount + $hubFee + $platformFee,
                     'status' => $status,
                     'xendit_invoice_id' => $hasInvoice ? 'inv_sandbox_tr_'.$suffix : null,
+                    'xendit_payment_id' => $hasInvoice ? 'pay_sandbox_tr_'.$suffix : null,
                     'xendit_payment_url' => $hasInvoice
                         ? 'https://checkout-staging.xendit.co/web/inv_sandbox_tr_'.$suffix
                         : null,

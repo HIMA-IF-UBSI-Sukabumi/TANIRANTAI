@@ -19,48 +19,8 @@ export interface BuyerOrderSummary {
 }
 
 interface MyOrdersProps {
-    orders?: BuyerOrderSummary[];
+    orders: BuyerOrderSummary[];
 }
-
-const SAMPLE_ACTIVE_ORDERS: BuyerOrderSummary[] = [
-    {
-        id: 'sample-order-1',
-        order_code: 'TR-20261201-8X9A',
-        commodity_name: 'Tomat Servo Grade A',
-        hub_name: 'Gapoktan Tani Makmur',
-        estimated_harvest_date: '2026-12-12',
-        quantity_kg: 200,
-        grand_total: 2300000,
-        status: 'DELIVERED',
-        xendit_payment_url: null,
-        delivered_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-        id: 'sample-order-2',
-        order_code: 'TR-20261202-0002',
-        commodity_name: 'Cabai Keriting Merah',
-        hub_name: 'Gapoktan Tani Makmur',
-        estimated_harvest_date: '2026-12-16',
-        quantity_kg: 50,
-        grand_total: 1750000,
-        status: 'PENDING_PAYMENT',
-        xendit_payment_url:
-            'https://checkout-staging.xendit.co/web/inv_sandbox_tr_0002',
-        delivered_at: null,
-    },
-    {
-        id: 'sample-order-3',
-        order_code: 'TR-20261202-0001',
-        commodity_name: 'Buncis Kenya Ekspor',
-        hub_name: 'Gapoktan Subur Rahayu',
-        estimated_harvest_date: '2026-12-18',
-        quantity_kg: 150,
-        grand_total: 2400000,
-        status: 'QC_VERIFIED',
-        xendit_payment_url: null,
-        delivered_at: null,
-    },
-];
 
 type OrderFilter = 'all' | 'pending' | 'progress' | 'delivered' | 'disputed';
 
@@ -69,7 +29,7 @@ function formatRupiah(amount: number): string {
 }
 
 export default function MyOrders({ orders }: MyOrdersProps) {
-    const orderList = orders ?? SAMPLE_ACTIVE_ORDERS;
+    const orderList = orders;
     const [activeFilter, setActiveFilter] = useState<OrderFilter>('all');
     const [searchQuery, setSearchQuery] = useState('');
 

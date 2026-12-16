@@ -45,14 +45,24 @@ interface AuthenticatedLayoutProps {
     title?: string;
 }
 
+interface ValidationErrors {
+    [field: string]: string | undefined;
+}
+
 export default function AuthenticatedLayout({
     title,
     children,
 }: PropsWithChildren<AuthenticatedLayoutProps>) {
-    const { auth, flash } = usePage<PageProps>().props;
-    const currentUrl = usePage().url;
+    const page = usePage<PageProps>();
+    const { auth, flash } = page.props;
+    const errors = page.props.errors as ValidationErrors | undefined;
+    const currentUrl = page.url;
     const [mobileOpen, setMobileOpen] = useState(false);
 
+    const validationErrorMessages = Object.values(errors ?? {}).filter(
+        (message): message is string =>
+            typeof message === 'string' && message.length > 0
+    );
     const user = auth.user;
     const navItems = user ? NAV_BY_ROLE[user.role] ?? [] : [];
 
@@ -180,6 +190,25 @@ export default function AuthenticatedLayout({
                     {flash?.error && (
                         <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                             {flash.error}
+                        </div>
+                    )}
+                    {validationErrorMessages.length > 0 && (
+                        <div
+                            role="alert"
+                            className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                        >
+                            <p className="font-medium">
+                                Periksa kembali data yang dikirim:
+                            </p>
+                            <ul className="mt-1 list-inside list-disc space-y-0.5">
+                                {validationErrorMessages.map(
+                                    (message, index) => (
+                                        <li key={`${index}-${message}`}>
+                                            {message}
+                                        </li>
+                                    )
+                                )}
+                            </ul>
                         </div>
                     )}
                     {children}

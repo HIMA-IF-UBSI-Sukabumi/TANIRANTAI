@@ -25,7 +25,7 @@ class BuyerPreOrderTest extends TestCase
         $this->createListing('Tomat Hijau', ['status' => 'CANCELLED']);
 
         $response = $this->actingAs($buyer)
-            ->withHeaders(['X-Inertia' => 'true'])
+            ->withHeaders($this->inertiaHeaders())
             ->get(route('buyer.catalog', ['commodity' => 'Tomat', 'q' => 'Servo']));
 
         $response->assertOk()
@@ -42,12 +42,12 @@ class BuyerPreOrderTest extends TestCase
         [$listing, $farmerName, $hubName] = $this->createListingWithNames();
 
         $byFarmer = $this->actingAs($buyer)
-            ->withHeaders(['X-Inertia' => 'true'])
+            ->withHeaders($this->inertiaHeaders())
             ->get(route('buyer.catalog', ['q' => $farmerName]));
         $byFarmer->assertJsonPath('props.listings.data.0.id', $listing->id);
 
         $byHub = $this->actingAs($buyer)
-            ->withHeaders(['X-Inertia' => 'true'])
+            ->withHeaders($this->inertiaHeaders())
             ->get(route('buyer.catalog', ['q' => $hubName]));
         $byHub->assertJsonPath('props.listings.data.0.id', $listing->id);
     }
@@ -65,7 +65,7 @@ class BuyerPreOrderTest extends TestCase
         ]);
 
         $response = $this->actingAs($buyer)
-            ->withHeaders(['X-Inertia' => 'true'])
+            ->withHeaders($this->inertiaHeaders())
             ->post(route('buyer.pre-orders.store'), [
                 'harvest_listing_id' => $listing->id,
                 'quantity_kg' => '10.00',
@@ -108,7 +108,7 @@ class BuyerPreOrderTest extends TestCase
         ], 200)]);
 
         $this->actingAs($buyer)
-            ->withHeaders(['X-Inertia' => 'true'])
+            ->withHeaders($this->inertiaHeaders())
             ->post(route('buyer.pre-orders.store'), [
                 'harvest_listing_id' => $listing->id,
                 'quantity_kg' => '3.25',

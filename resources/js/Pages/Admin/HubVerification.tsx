@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { CheckCircle2, MapPin, Search, ShieldAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -18,90 +18,30 @@ export interface AdminHubItem {
 }
 
 interface HubVerificationProps {
-    hubs?: AdminHubItem[];
+    hubs: AdminHubItem[];
 }
-
-const SAMPLE_HUBS: AdminHubItem[] = [
-    {
-        id: 'hub-1',
-        hub_name: 'Gapoktan Tani Makmur',
-        leader_name: 'H. Sutrisno',
-        address_text: 'Jl. Raya Lembang No. 45, Kab. Bandung Barat',
-        latitude: '-6.81170000',
-        longitude: '107.61750000',
-        bank_code: 'BRI',
-        bank_account_number: '002301001234501',
-        farmer_count: 34,
-        dispute_rate: 0.8,
-        is_verified: true,
-    },
-    {
-        id: 'hub-2',
-        hub_name: 'Gapoktan Subur Rahayu',
-        leader_name: 'Dadan Setiawan',
-        address_text: 'Pangalengan, Kab. Bandung, Jawa Barat',
-        latitude: '-7.17530000',
-        longitude: '107.56890000',
-        bank_code: 'BCA',
-        bank_account_number: '7770981123',
-        farmer_count: 21,
-        dispute_rate: 1.4,
-        is_verified: true,
-    },
-    {
-        id: 'hub-3',
-        hub_name: 'Gapoktan Maju Bersama',
-        leader_name: 'Asep Kurnia',
-        address_text: 'Cisaat, Kab. Sukabumi, Jawa Barat',
-        latitude: '-6.90510000',
-        longitude: '106.88940000',
-        bank_code: 'BNI',
-        bank_account_number: '0456123987',
-        farmer_count: 15,
-        dispute_rate: 0.0,
-        is_verified: false,
-    },
-    {
-        id: 'hub-4',
-        hub_name: 'Gapoktan Karya Tani',
-        leader_name: 'Suryadi',
-        address_text: 'Getasan, Kab. Semarang, Jawa Tengah',
-        latitude: '-7.38210000',
-        longitude: '110.42190000',
-        bank_code: 'MANDIRI',
-        bank_account_number: '137000881234',
-        farmer_count: 18,
-        dispute_rate: 5.4,
-        is_verified: false,
-    },
-];
 
 type HubFilter = 'all' | 'verified' | 'pending';
 
 export default function HubVerification({ hubs }: HubVerificationProps) {
-    const [hubList, setHubList] = useState<AdminHubItem[]>(
-        hubs ?? SAMPLE_HUBS
-    );
     const [filter, setFilter] = useState<HubFilter>('all');
     const [searchQuery, setSearchQuery] = useState('');
-    const [feedback, setFeedback] = useState<string | null>(null);
+    const [processingId, setProcessingId] = useState<string | null>(null);
 
     const pendingCount = useMemo(
-        () => hubList.filter((h) => !h.is_verified).length,
-        [hubList]
+        () => hubs.filter((h) => !h.is_verified).length,
+        [hubs]
     );
 
     const avgDisputeRate = useMemo(() => {
-        if (hubList.length === 0) {
+        if (hubs.length === 0) {
             return 0;
         }
-        return (
-            hubList.reduce((sum, h) => sum + h.dispute_rate, 0) / hubList.length
-        );
-    }, [hubList]);
+        return hubs.reduce((sum, h) => sum + h.dispute_rate, 0) / hubs.length;
+    }, [hubs]);
 
     const filteredHubs = useMemo(() => {
-        return hubList.filter((hub) => {
+        return hubs.filter((hub) => {
             if (filter === 'verified' && !hub.is_verified) {
                 return false;
             }
@@ -118,22 +58,17 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
             }
             return true;
         });
-    }, [hubList, filter, searchQuery]);
+    }, [hubs, filter, searchQuery]);
 
     const toggleVerification = (hubId: string) => {
-        setHubList((prev) =>
-            prev.map((hub) => {
-                if (hub.id !== hubId) {
-                    return hub;
-                }
-                const nextStatus = !hub.is_verified;
-                setFeedback(
-                    nextStatus
-                        ? `${hub.hub_name} berhasil diverifikasi & diaktifkan.`
-                        : `${hub.hub_name} dinonaktifkan sementara.`
-                );
-                return { ...hub, is_verified: nextStatus };
-            })
+        setProcessingId(hubId);
+        router.post(
+            `/admin/hubs/${hubId}/toggle-verification`,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setProcessingId(null),
+            }
         );
     };
 
@@ -142,14 +77,13 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
             <Head title="Verifikasi Hub" />
 
             <div className="max-w-[1080px] mx-auto space-y-6">
-                {/* KPI Cards */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                     <div className="bg-white border border-[#E5E7EB] rounded-lg p-5">
                         <span className="text-xs font-medium text-gray-500">
                             Total Mitra Hub Terdaftar
                         </span>
                         <div className="mt-2 text-2xl font-bold text-gray-900 tabular-nums">
-                            {hubList.length} Hub
+                            {hubs.length} Hub
                         </div>
                         <span className="mt-1 block text-xs text-gray-500">
                             Tersebar di sentra produksi hortikultura
@@ -181,21 +115,14 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                     </div>
                 </div>
 
-                {feedback && (
-                    <div className="rounded-lg border border-[#DCFCE7] bg-[#F0FDF4] px-4 py-3 text-xs text-[#15803D]">
-                        {feedback}
-                    </div>
-                )}
-
-                {/* Filter & Search */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="inline-flex p-1 bg-[#F3F4F6] border border-[#E5E7EB] rounded-lg self-start">
                         {(
                             [
-                                { id: 'all', label: `Semua (${hubList.length})` },
+                                { id: 'all', label: `Semua (${hubs.length})` },
                                 {
                                     id: 'verified',
-                                    label: `Terverifikasi (${hubList.length - pendingCount})`,
+                                    label: `Terverifikasi (${hubs.length - pendingCount})`,
                                 },
                                 {
                                     id: 'pending',
@@ -224,90 +151,105 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Cari nama Hub, ketua, wilayah..."
-                            className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-[#E5E7EB] rounded-lg focus:border-[#15803D] focus:outline-none"
+                            placeholder="Cari nama hub / penanggung jawab..."
+                            className="w-full h-9 pl-9 pr-3 text-sm bg-white border border-[#E5E7EB] rounded-md focus:border-[#15803D] focus:outline-none"
                         />
                     </div>
                 </div>
 
-                {/* Hub Table */}
                 <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+                    <div className="px-6 py-5 border-b border-[#E5E7EB] flex items-center justify-between gap-3">
+                        <div>
+                            <h2 className="text-base font-semibold text-gray-900">
+                                Daftar Mitra Gapoktan Hub
+                            </h2>
+                            <p className="mt-1 text-sm text-gray-500">
+                                Verifikasi legalitas dan rekening pencairan sebelum
+                                hub dapat menerima alokasi pre-order.
+                            </p>
+                        </div>
+                    </div>
+
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
+                        <table className="w-full text-sm">
                             <thead>
                                 <tr className="bg-[#F9FAFB] border-b border-[#E5E7EB]">
-                                    <th className="py-3 px-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                                        Nama Mitra Hub &amp; Ketua
+                                    <th className="text-left py-3 px-5 font-medium text-gray-500 text-xs uppercase tracking-wider">
+                                        Nama Hub &amp; Penanggung Jawab
                                     </th>
-                                    <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                                        Wilayah &amp; Koordinat
+                                    <th className="text-left py-3 px-4 font-medium text-gray-500 text-xs uppercase tracking-wider">
+                                        Lokasi &amp; Rekening
                                     </th>
-                                    <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-gray-500 text-right">
-                                        Petani
+                                    <th className="text-center py-3 px-4 font-medium text-gray-500 text-xs uppercase tracking-wider">
+                                        Petani Binaan
                                     </th>
-                                    <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-gray-500 text-right">
+                                    <th className="text-center py-3 px-4 font-medium text-gray-500 text-xs uppercase tracking-wider">
                                         Dispute Rate
                                     </th>
-                                    <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-gray-500 text-center">
+                                    <th className="text-center py-3 px-4 font-medium text-gray-500 text-xs uppercase tracking-wider">
                                         Status
                                     </th>
-                                    <th className="py-3 px-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500 text-right">
+                                    <th className="text-right py-3 px-5 font-medium text-gray-500 text-xs uppercase tracking-wider">
                                         Aksi
                                     </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E5E7EB]">
+                                {filteredHubs.length === 0 ? (
+                                    <tr>
+                                        <td
+                                            colSpan={6}
+                                            className="py-10 text-center text-sm text-gray-500"
+                                        >
+                                            Tidak ada hub yang cocok dengan filter.
+                                        </td>
+                                    </tr>
+                                ) : null}
                                 {filteredHubs.map((hub) => {
-                                    const isCritical = hub.dispute_rate > 5.0;
-                                    const isWarning =
-                                        hub.dispute_rate >= 2.0 &&
-                                        hub.dispute_rate <= 5.0;
-
+                                    const isHighRisk = hub.dispute_rate > 5;
                                     return (
                                         <tr
                                             key={hub.id}
-                                            className="hover:bg-[#F9FAFB] transition-colors"
+                                            className="hover:bg-gray-50 transition-colors"
                                         >
                                             <td className="py-4 px-5">
-                                                <div className="text-sm font-medium text-gray-900">
+                                                <div className="font-semibold text-gray-900">
                                                     {hub.hub_name}
                                                 </div>
-                                                <div className="text-xs text-gray-500 mt-0.5">
-                                                    Ketua: {hub.leader_name} •{' '}
-                                                    {hub.bank_code}{' '}
-                                                    {hub.bank_account_number}
+                                                <div className="mt-0.5 text-xs text-gray-500">
+                                                    {hub.leader_name}
                                                 </div>
                                             </td>
                                             <td className="py-4 px-4">
-                                                <div className="text-xs text-gray-800">
-                                                    {hub.address_text}
+                                                <div className="text-xs text-gray-700 flex items-start gap-1.5 max-w-[240px]">
+                                                    <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0 mt-0.5" />
+                                                    <span>{hub.address_text}</span>
                                                 </div>
-                                                <div className="flex items-center gap-1 text-[11px] text-gray-500 tabular-nums mt-0.5">
-                                                    <MapPin className="w-3 h-3" />
-                                                    {hub.latitude},{' '}
-                                                    {hub.longitude}
+                                                <div className="mt-1 text-[11px] text-gray-500 font-mono tabular-nums">
+                                                    {hub.bank_code} • {hub.bank_account_number}
                                                 </div>
                                             </td>
-                                            <td className="py-4 px-4 text-right text-sm font-medium text-gray-900 tabular-nums whitespace-nowrap">
-                                                {hub.farmer_count} Petani
+                                            <td className="py-4 px-4 text-center whitespace-nowrap">
+                                                <span className="font-semibold text-gray-900 tabular-nums">
+                                                    {hub.farmer_count}
+                                                </span>
+                                                <span className="text-xs text-gray-500">
+                                                    {' '}
+                                                    petani
+                                                </span>
                                             </td>
-                                            <td className="py-4 px-4 text-right whitespace-nowrap">
+                                            <td className="py-4 px-4 text-center whitespace-nowrap">
                                                 <span
-                                                    className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
-                                                        isCritical
+                                                    className={`inline-flex items-center gap-1 font-medium tabular-nums ${
+                                                        isHighRisk
                                                             ? 'text-[#B91C1C]'
-                                                            : isWarning
-                                                              ? 'text-amber-700'
-                                                              : 'text-[#15803D]'
+                                                            : 'text-gray-900'
                                                     }`}
                                                 >
-                                                    {isCritical && (
+                                                    {isHighRisk && (
                                                         <ShieldAlert className="w-3.5 h-3.5" />
                                                     )}
-                                                    {hub.dispute_rate.toFixed(
-                                                        2
-                                                    )}
-                                                    %
+                                                    {hub.dispute_rate.toFixed(2)}%
                                                 </span>
                                             </td>
                                             <td className="py-4 px-4 text-center whitespace-nowrap">
@@ -325,20 +267,19 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                                             <td className="py-4 px-5 text-right whitespace-nowrap">
                                                 <button
                                                     type="button"
-                                                    onClick={() =>
-                                                        toggleVerification(
-                                                            hub.id
-                                                        )
-                                                    }
-                                                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                                                    disabled={processingId === hub.id}
+                                                    onClick={() => toggleVerification(hub.id)}
+                                                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
                                                         hub.is_verified
                                                             ? 'border border-[#E5E7EB] bg-white text-gray-700 hover:bg-gray-50'
                                                             : 'bg-[#15803D] hover:bg-[#166534] text-white'
                                                     }`}
                                                 >
-                                                    {hub.is_verified
-                                                        ? 'Nonaktifkan'
-                                                        : 'Verifikasi & Aktifkan'}
+                                                    {processingId === hub.id
+                                                        ? 'Memproses...'
+                                                        : hub.is_verified
+                                                          ? 'Nonaktifkan'
+                                                          : 'Verifikasi & Aktifkan'}
                                                 </button>
                                             </td>
                                         </tr>

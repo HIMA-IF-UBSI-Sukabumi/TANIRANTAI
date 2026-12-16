@@ -19,71 +19,8 @@ export interface AdminEscrowLedgerItem {
 }
 
 interface EscrowLedgerProps {
-    ledgers?: AdminEscrowLedgerItem[];
+    ledgers: AdminEscrowLedgerItem[];
 }
-
-const SAMPLE_LEDGERS: AdminEscrowLedgerItem[] = [
-    {
-        id: 'led-1',
-        order_code: 'TR-20261202-0001',
-        recipient_type: 'FARMER',
-        recipient_name: 'Budi Santoso',
-        bank_label: 'BCA • 7770123456',
-        amount: 1275000,
-        xendit_disbursement_id: null,
-        payout_status: 'HELD_IN_ESCROW',
-        disbursed_at: null,
-        created_at: '2026-12-02T09:15:00Z',
-    },
-    {
-        id: 'led-2',
-        order_code: 'TR-20261202-0001',
-        recipient_type: 'GAPOKTAN',
-        recipient_name: 'Gapoktan Tani Makmur',
-        bank_label: 'BRI • 002301001234501',
-        amount: 150000,
-        xendit_disbursement_id: null,
-        payout_status: 'HELD_IN_ESCROW',
-        disbursed_at: null,
-        created_at: '2026-12-02T09:15:00Z',
-    },
-    {
-        id: 'led-3',
-        order_code: 'TR-20261201-8X9A',
-        recipient_type: 'FARMER',
-        recipient_name: 'Budi Santoso',
-        bank_label: 'BCA • 7770123456',
-        amount: 2000000,
-        xendit_disbursement_id: 'disb_xnd_99182a7f',
-        payout_status: 'COMPLETED',
-        disbursed_at: '2026-12-02T14:10:00Z',
-        created_at: '2026-12-01T06:00:00Z',
-    },
-    {
-        id: 'led-4',
-        order_code: 'TR-20261201-8X9A',
-        recipient_type: 'PLATFORM_FEE',
-        recipient_name: 'Platform TaniRantai',
-        bank_label: 'Escrow Fee 5%',
-        amount: 100000,
-        xendit_disbursement_id: 'settle_plt_99182a',
-        payout_status: 'COMPLETED',
-        disbursed_at: '2026-12-02T14:10:00Z',
-        created_at: '2026-12-01T06:00:00Z',
-    },
-    {
-        id: 'led-5',
-        order_code: 'TR-20261129-12B8',
-        recipient_type: 'GAPOKTAN',
-        recipient_name: 'Gapoktan Subur Rahayu',
-        bank_label: 'BCA • 7770981123',
-        amount: 240000,
-        xendit_disbursement_id: null,
-        payout_status: 'PROCESSING',
-        disbursed_at: null,
-        created_at: '2026-11-29T10:30:00Z',
-    },
-];
 
 const RECIPIENT_BADGE: Record<RecipientType, string> = {
     FARMER: 'bg-[#F0FDF4] text-[#15803D] border-[#DCFCE7]',
@@ -108,7 +45,7 @@ function formatDateTimeId(dateString: string): string {
 }
 
 export default function EscrowLedger({ ledgers }: EscrowLedgerProps) {
-    const ledgerList = ledgers ?? SAMPLE_LEDGERS;
+    const ledgerList = ledgers;
     const [statusFilter, setStatusFilter] = useState<LedgerFilter>('all');
     const [searchQuery, setSearchQuery] = useState('');
 

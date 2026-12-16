@@ -15,30 +15,9 @@ export interface QcTargetOrder {
 }
 
 interface QcInspectionProps {
-    order?: QcTargetOrder;
-    pendingOrders?: QcTargetOrder[];
+    order: QcTargetOrder | null;
+    pendingOrders: QcTargetOrder[];
 }
-
-const SAMPLE_PENDING_ORDERS: QcTargetOrder[] = [
-    {
-        id: 'qc-order-1',
-        order_code: 'TR-20261203-11C2',
-        commodity_name: 'Cabai Keriting Merah',
-        quantity_kg: 100,
-        farmer_name: 'Budi Santoso',
-        buyer_business_name: 'Resto Sunda Rasa',
-        total_farmer_amount: 2800000,
-    },
-    {
-        id: 'qc-order-2',
-        order_code: 'TR-20261204-55E1',
-        commodity_name: 'Buncis Kenya Ekspor',
-        quantity_kg: 150,
-        farmer_name: 'Slamet Riyadi',
-        buyer_business_name: 'Kopi Nusantara',
-        total_farmer_amount: 2100000,
-    },
-];
 
 function formatRupiah(amount: number): string {
     return `Rp ${new Intl.NumberFormat('id-ID').format(Math.round(amount))}`;
@@ -48,7 +27,7 @@ export default function QcInspection({
     order,
     pendingOrders,
 }: QcInspectionProps) {
-    const orderOptions = pendingOrders ?? (order ? [order] : SAMPLE_PENDING_ORDERS);
+    const orderOptions = pendingOrders;
     const [selectedOrderId, setSelectedOrderId] = useState<string>(
         order?.id ?? orderOptions[0]?.id ?? ''
     );
@@ -59,10 +38,10 @@ export default function QcInspection({
 
     const { data, setData, post, processing, errors, setError, clearErrors } =
         useForm({
-            gross_weight_kg: activeOrder ? activeOrder.quantity_kg + 8.5 : 108.5,
-            grade_a_weight_kg: activeOrder ? activeOrder.quantity_kg : 100,
-            grade_b_weight_kg: 6.5,
-            reject_weight_kg: 2.0,
+            gross_weight_kg: '',
+            grade_a_weight_kg: '',
+            grade_b_weight_kg: '',
+            reject_weight_kg: '',
             qc_photo: null as File | null,
             inspection_notes: '',
         });
@@ -200,7 +179,7 @@ export default function QcInspection({
                                             onChange={(e) =>
                                                 setData(
                                                     'gross_weight_kg',
-                                                    Number(e.target.value)
+                                                    e.target.value
                                                 )
                                             }
                                             required
@@ -243,7 +222,7 @@ export default function QcInspection({
                                                 clearErrors('grade_a_weight_kg');
                                                 setData(
                                                     'grade_a_weight_kg',
-                                                    Number(e.target.value)
+                                                    e.target.value
                                                 );
                                             }}
                                             required
@@ -278,7 +257,7 @@ export default function QcInspection({
                                             onChange={(e) =>
                                                 setData(
                                                     'grade_b_weight_kg',
-                                                    Number(e.target.value)
+                                                    e.target.value
                                                 )
                                             }
                                             className="w-full h-10 pl-3 pr-10 text-base font-semibold text-right bg-white border border-[#D1D5DB] rounded-md focus:border-[#15803D] focus:outline-none tabular-nums"
@@ -307,7 +286,7 @@ export default function QcInspection({
                                             onChange={(e) =>
                                                 setData(
                                                     'reject_weight_kg',
-                                                    Number(e.target.value)
+                                                    e.target.value
                                                 )
                                             }
                                             className="w-full h-10 pl-3 pr-10 text-base font-semibold text-right text-[#B91C1C] bg-white border border-[#D1D5DB] rounded-md focus:border-[#B91C1C] focus:outline-none tabular-nums"

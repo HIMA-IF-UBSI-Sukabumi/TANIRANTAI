@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Gapoktan;
 
 use App\Http\Controllers\Controller;
+use App\Models\GapoktanHub;
 use App\Models\PreOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,15 @@ class HubQcController extends Controller
 {
     public function qc(Request $request, PreOrder $order): RedirectResponse
     {
+        $hub = GapoktanHub::query()
+            ->where('user_id', $request->user()->getKey())
+            ->first();
+
+        abort_unless(
+            $hub !== null && $order->harvestListing()->where('gapoktan_hub_id', $hub->id)->exists(),
+            404,
+        );
+
         $validated = $request->validate([
             'gross_weight_kg' => ['nullable', 'numeric', 'decimal:0,2', 'gte:0'],
             'grade_a_weight_kg' => ['required', 'numeric', 'decimal:0,2', 'gte:0'],
@@ -25,15 +35,6 @@ class HubQcController extends Controller
             'photo' => ['required_without_all:qc_photo,qc_photo_url', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'inspection_notes' => ['nullable', 'string', 'max:5000'],
         ]);
-
-        $gradeA = round((float) $validated['grade_a_weight_kg'], 2);
-        $quantity = round((float) $order->quantity_kg, 2);
-
-        if ($gradeA < $quantity) {
-            throw ValidationException::withMessages([
-                'grade_a_weight_kg' => 'Berat Grade A minimal harus sama dengan jumlah pesanan.',
-            ]);
-        }
 
         $photo = $this->resolvePhoto($request, ['qc_photo', 'qc_photo_url', 'photo']);
 
@@ -47,12 +48,34 @@ class HubQcController extends Controller
             ? Storage::disk('public')->url($photo->store('hub-qc', 'public'))
             : $photo;
 
-        DB::transaction(function () use ($order, $validated, $gradeA, $quantity, $photoUrl, $request): void {
+        DB::transaction(function () use ($order, $validated, $photoUrl, $request): void {
+            $lockedOrder = PreOrder::query()
+                ->whereKey($order->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedOrder->hubQcReport()->exists()) {
+                abort(409, 'Laporan QC untuk pesanan ini sudah tersimpan.');
+            }
+
+            if (! in_array($lockedOrder->status, ['PRE_ORDERED', 'HARVESTED'], true)) {
+                abort(409, 'Status pesanan tidak valid untuk inspeksi QC.');
+            }
+
+            $gradeA = round((float) $validated['grade_a_weight_kg'], 2);
+            $quantity = round((float) $lockedOrder->quantity_kg, 2);
+
+            if ($gradeA < $quantity) {
+                throw ValidationException::withMessages([
+                    'grade_a_weight_kg' => 'Berat Grade A minimal harus sama dengan jumlah pesanan.',
+                ]);
+            }
+
             $grossWeight = round((float) ($validated['gross_weight_kg'] ?? $quantity), 2);
             $gradeB = round((float) ($validated['grade_b_weight_kg'] ?? 0), 2);
             $reject = round((float) ($validated['reject_weight_kg'] ?? 0), 2);
 
-            $order->hubQcReport()->create([
+            $lockedOrder->hubQcReport()->create([
                 'inspector_user_id' => $request->user()->getKey(),
                 'gross_weight_kg' => number_format($grossWeight, 2, '.', ''),
                 'grade_a_weight_kg' => number_format($gradeA, 2, '.', ''),
@@ -63,10 +86,10 @@ class HubQcController extends Controller
                 'inspected_at' => now(),
             ]);
 
-            $order->update(['status' => 'QC_VERIFIED']);
+            $lockedOrder->update(['status' => 'QC_VERIFIED']);
         });
 
-        return back();
+        return back()->with('success', 'Laporan QC berhasil disimpan. Status pesanan menjadi QC_VERIFIED.');
     }
 
     /** @param array<int, string> $keys */

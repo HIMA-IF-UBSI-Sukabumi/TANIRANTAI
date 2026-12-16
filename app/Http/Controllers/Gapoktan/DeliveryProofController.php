@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Gapoktan;
 
 use App\Http\Controllers\Controller;
+use App\Models\GapoktanHub;
 use App\Models\PreOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,15 +14,29 @@ use Illuminate\Validation\ValidationException;
 
 class DeliveryProofController extends Controller
 {
-    public function inTransit(PreOrder $order): RedirectResponse
+    public function inTransit(Request $request, PreOrder $order): RedirectResponse
     {
-        $order->update(['status' => 'IN_TRANSIT']);
+        $hub = $this->resolveHub($request, $order);
 
-        return back();
+        DB::transaction(function () use ($order): void {
+            $lockedOrder = PreOrder::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! in_array($lockedOrder->status, ['QC_VERIFIED', 'IN_TRANSIT'], true)) {
+                abort(409, 'Hanya pesanan berstatus QC_VERIFIED yang dapat ditandai dalam perjalanan.');
+            }
+
+            if ($lockedOrder->status !== 'IN_TRANSIT') {
+                $lockedOrder->update(['status' => 'IN_TRANSIT']);
+            }
+        });
+
+        return back()->with('success', "Pesanan {$order->order_code} ditandai IN_TRANSIT.");
     }
 
     public function deliver(Request $request, PreOrder $order): RedirectResponse
     {
+        $this->resolveHub($request, $order);
+
         $validated = $request->validate([
             'courier_name' => ['required', 'string', 'max:255'],
             'recipient_name' => ['required', 'string', 'max:255'],
@@ -45,7 +60,17 @@ class DeliveryProofController extends Controller
             : $photo;
 
         DB::transaction(function () use ($order, $validated, $photoUrl): void {
-            $order->deliveryProof()->create([
+            $lockedOrder = PreOrder::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($lockedOrder->deliveryProof()->exists()) {
+                abort(409, 'Bukti serah terima (POD) untuk pesanan ini sudah tersimpan.');
+            }
+
+            if (! in_array($lockedOrder->status, ['QC_VERIFIED', 'IN_TRANSIT'], true)) {
+                abort(409, 'Status pesanan tidak valid untuk pencatatan POD.');
+            }
+
+            $lockedOrder->deliveryProof()->create([
                 'courier_name' => $validated['courier_name'],
                 'recipient_name' => $validated['recipient_name'],
                 'pod_photo_url' => $photoUrl,
@@ -54,13 +79,27 @@ class DeliveryProofController extends Controller
                 'received_at' => now(),
             ]);
 
-            $order->update([
+            $lockedOrder->update([
                 'delivered_at' => now(),
                 'status' => 'DELIVERED',
             ]);
         });
 
-        return back();
+        return back()->with('success', 'Bukti serah terima (POD) tersimpan. Status pesanan menjadi DELIVERED.');
+    }
+
+    private function resolveHub(Request $request, PreOrder $order): GapoktanHub
+    {
+        $hub = GapoktanHub::query()
+            ->where('user_id', $request->user()->getKey())
+            ->first();
+
+        abort_unless(
+            $hub !== null && $order->harvestListing()->where('gapoktan_hub_id', $hub->id)->exists(),
+            404,
+        );
+
+        return $hub;
     }
 
     /** @param array<int, string> $keys */

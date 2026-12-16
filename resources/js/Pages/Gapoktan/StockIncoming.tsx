@@ -19,52 +19,13 @@ export interface GapoktanStockOrder {
 }
 
 interface StockIncomingProps {
-    orders?: GapoktanStockOrder[];
+    orders: GapoktanStockOrder[];
 }
-
-const SAMPLE_STOCK_ORDERS: GapoktanStockOrder[] = [
-    {
-        id: 'qc-order-1',
-        order_code: 'TR-20261203-11C2',
-        farmer_name: 'Budi Santoso',
-        farmer_region: 'Lahan 4.500 m² • Lembang',
-        commodity_name: 'Cabai Keriting Merah',
-        quantity_kg: 100,
-        buyer_business_name: 'Resto Sunda Rasa',
-        buyer_city: 'Cianjur',
-        status: 'HARVESTED',
-        estimated_harvest_date: '2026-12-03',
-    },
-    {
-        id: 'qc-order-2',
-        order_code: 'TR-20261204-55E1',
-        farmer_name: 'Slamet Riyadi',
-        farmer_region: 'Lahan 3.200 m² • Cisaat',
-        commodity_name: 'Buncis Kenya Ekspor',
-        quantity_kg: 150,
-        buyer_business_name: 'Kopi Nusantara',
-        buyer_city: 'Bandung',
-        status: 'PRE_ORDERED',
-        estimated_harvest_date: '2026-12-04',
-    },
-    {
-        id: 'qc-order-3',
-        order_code: 'TR-20261201-8X9A',
-        farmer_name: 'Budi Santoso',
-        farmer_region: 'Lahan 4.500 m² • Lembang',
-        commodity_name: 'Tomat Servo Grade A',
-        quantity_kg: 200,
-        buyer_business_name: 'Hotel Grand Indah',
-        buyer_city: 'Bandung',
-        status: 'QC_VERIFIED',
-        estimated_harvest_date: '2026-12-01',
-    },
-];
 
 type QueueTab = 'all' | 'pending_qc' | 'qc_verified';
 
 export default function StockIncoming({ orders }: StockIncomingProps) {
-    const orderList = orders ?? SAMPLE_STOCK_ORDERS;
+    const orderList = orders;
     const [activeTab, setActiveTab] = useState<QueueTab>('all');
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -138,13 +99,13 @@ export default function StockIncoming({ orders }: StockIncomingProps) {
 
                     <div className="bg-white border border-[#E5E7EB] rounded-lg p-5">
                         <span className="text-xs font-medium text-gray-500">
-                            Akurasi Sortir Hub
+                            Total Pesanan Masuk
                         </span>
                         <div className="mt-2 text-2xl font-bold text-gray-900 tabular-nums">
-                            99.2%
+                            {orderList.length} Pesanan
                         </div>
                         <span className="mt-1 block text-xs text-[#15803D]">
-                            Susut terdata 0.42% (Normal)
+                            Data dari transaksi hub aktif
                         </span>
                     </div>
                 </div>

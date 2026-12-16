@@ -16,7 +16,7 @@ export interface CommissionPayoutItem {
 }
 
 interface CommissionReportProps {
-    summary?: {
+    summary: {
         hub_name: string;
         completed_commission: number;
         held_commission: number;
@@ -24,50 +24,8 @@ interface CommissionReportProps {
         bank_code: string;
         bank_account_number: string;
     };
-    payouts?: CommissionPayoutItem[];
+    payouts: CommissionPayoutItem[];
 }
-
-const SAMPLE_SUMMARY = {
-    hub_name: 'Gapoktan Tani Makmur',
-    completed_commission: 3850000,
-    held_commission: 450000,
-    dispute_rate: 0.4,
-    bank_code: 'BRI',
-    bank_account_number: '002301001234501',
-};
-
-const SAMPLE_PAYOUTS: CommissionPayoutItem[] = [
-    {
-        id: 'com-1',
-        order_code: 'TR-20261202-0001',
-        commodity_name: 'Tomat Servo Grade A',
-        quantity_kg: 150,
-        amount: 150000,
-        payout_status: 'HELD_IN_ESCROW',
-        xendit_disbursement_id: null,
-        disbursed_at: null,
-    },
-    {
-        id: 'com-2',
-        order_code: 'TR-20261125-33K1',
-        commodity_name: 'Cabai Merah Keriting',
-        quantity_kg: 120,
-        amount: 336000,
-        payout_status: 'COMPLETED',
-        xendit_disbursement_id: 'DISB-XND-99104',
-        disbursed_at: '2026-11-26T18:05:00Z',
-    },
-    {
-        id: 'com-3',
-        order_code: 'TR-20261118-09B4',
-        commodity_name: 'Tomat Servo Grade A',
-        quantity_kg: 250,
-        amount: 250000,
-        payout_status: 'COMPLETED',
-        xendit_disbursement_id: 'DISB-XND-88219',
-        disbursed_at: '2026-11-19T14:20:00Z',
-    },
-];
 
 function formatRupiah(amount: number): string {
     return `Rp ${new Intl.NumberFormat('id-ID').format(Math.round(amount))}`;
@@ -90,8 +48,8 @@ export default function CommissionReport({
     summary,
     payouts,
 }: CommissionReportProps) {
-    const activeSummary = summary ?? SAMPLE_SUMMARY;
-    const payoutList = payouts ?? SAMPLE_PAYOUTS;
+    const activeSummary = summary;
+    const payoutList = payouts;
     const isHealthyDisputeRate = activeSummary.dispute_rate < 2.0;
 
     return (
