@@ -1,0 +1,95 @@
+services:
+  web:
+    container_name: tanirantai.web.production
+#    image: ${DOCKER_REGISTRY}/web:${IMAGE_VERSION}
+    build:
+      context: .
+      dockerfile: ops/production/Dockerfile
+      target: web
+    restart: always
+    ports:
+      - "${DOCKER_PORT:-127.0.0.1:8000}:80"
+    volumes:
+      - .:/opt/apps/tanirantai:ro
+    depends_on:
+      - fpm
+    networks:
+      - tanirantai
+
+  fpm:
+    container_name: tanirantai.fpm.production
+#    image: ${DOCKER_REGISTRY}/fpm:${IMAGE_VERSION}
+    build:
+      context: .
+      dockerfile: ops/production/Dockerfile
+      target: fpm
+    restart: always
+    volumes:
+      - .:/opt/apps/tanirantai
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - tanirantai
+
+  postgres:
+    restart: always
+    container_name: tanirantai.postgres.production
+    image: postgres:16
+    environment:
+        POSTGRES_USER: ${DB_USERNAME:-tanirantai_user}
+        POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+        POSTGRES_DB: ${DB_DATABASE:-tanirantai}
+    volumes:
+        - 'postgres:/var/lib/postgresql/data'
+    networks:
+        - tanirantai
+    healthcheck:
+        test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-tanirantai_user} -d ${DB_DATABASE:-tanirantai}']
+        retries: 3
+        timeout: 5s
+
+  redis:
+    container_name: tanirantai.redis.production
+    image: redis:6.0
+    restart: always
+    volumes:
+      - redis:/data
+    networks:
+      - tanirantai
+
+  queue:
+    restart: always
+    container_name: tanirantai.queue.production
+#    image: ${DOCKER_REGISTRY}/fpm:${IMAGE_VERSION}
+    build:
+      context: .
+      dockerfile: ops/production/Dockerfile
+      target: fpm
+    command: ["sh", "/opt/apps/tanirantai/ops/queue.sh"]
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - .:/opt/apps/tanirantai
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      web:
+        condition: service_started
+    networks:
+      - tanirantai
+
+networks:
+  tanirantai:
+    driver: bridge
+
+volumes:
+  postgres:
+    name: tanirantai.postgres.production
+  redis:
+    name: tanirantai.redis.production

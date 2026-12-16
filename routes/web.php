@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminHubController;
 use App\Http\Controllers\Admin\AdminPortalController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Farmer\FarmerPortalController;
 use App\Http\Controllers\Gapoktan\DeliveryProofController;
 use App\Http\Controllers\Gapoktan\GapoktanPortalController;
 use App\Http\Controllers\Gapoktan\HubQcController;
+use App\Http\Controllers\ProfileController;
 use App\Models\HarvestListing;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -54,9 +56,11 @@ Route::post('/logout', [LoginController::class, 'destroy'])
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/disputes', [AdminPortalController::class, 'disputes'])->name('disputes');
     Route::post('/disputes/{dispute}/resolve', [DisputeController::class, 'resolve'])->name('disputes.resolve');
-    Route::get('/hub-verification', [AdminPortalController::class, 'hubVerification'])->name('hub-verification');
+    Route::get('/hubs', [AdminHubController::class, 'index'])->name('hubs.index');
+    Route::patch('/hubs/{hub}/verify', [AdminHubController::class, 'verify'])->name('hubs.verify');
+    Route::get('/hub-verification', [AdminHubController::class, 'index'])->name('hub-verification');
     Route::post('/hubs/{hub}/toggle-verification', [AdminPortalController::class, 'toggleHubVerification'])->name('hubs.toggle-verification');
-    Route::get('/escrow-ledger', [AdminPortalController::class, 'escrowLedger'])->name('escrow-ledger');
+    Route::get('/escrow-ledger', [AdminHubController::class, 'ledger'])->name('escrow-ledger');
 });
 
 // Buyer Routes
@@ -83,6 +87,7 @@ Route::middleware(['auth', 'role:farmer'])->prefix('farmer')->name('farmer.')->g
     Route::post('/orders/{order}/mark-harvested', [FarmerPortalController::class, 'markHarvested'])->name('orders.mark-harvested');
     Route::get('/payout-account', [FarmerPortalController::class, 'payoutAccount'])->name('payout-account');
     Route::put('/payout-account', [FarmerPortalController::class, 'updatePayoutAccount'])->name('payout-account.update');
+    Route::put('/account', [FarmerPortalController::class, 'updatePayoutAccount'])->name('account.update');
 });
 
 // Gapoktan Hub Routes
@@ -95,4 +100,5 @@ Route::middleware(['auth', 'role:gapoktan_admin'])->prefix('gapoktan')->name('ga
     Route::post('/orders/{order}/qc', [HubQcController::class, 'qc'])->name('orders.qc');
     Route::post('/orders/{order}/in-transit', [DeliveryProofController::class, 'inTransit'])->name('orders.in-transit');
     Route::post('/orders/{order}/deliver', [DeliveryProofController::class, 'deliver'])->name('orders.deliver');
+    Route::put('/profile', [ProfileController::class, 'updateGapoktan'])->name('profile.update');
 });
