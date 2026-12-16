@@ -20,41 +20,8 @@ export interface CompletedOrderHistoryItem {
 }
 
 interface OrderHistoryProps {
-    orders?: CompletedOrderHistoryItem[];
+    orders: CompletedOrderHistoryItem[];
 }
-
-const SAMPLE_COMPLETED_ORDERS: CompletedOrderHistoryItem[] = [
-    {
-        id: 'hist-1',
-        order_code: 'TR-20261125-33K1',
-        xendit_invoice_id: 'INV-XND-77124',
-        xendit_payment_url:
-            'https://checkout-staging.xendit.co/web/INV-XND-77124',
-        commodity_name: 'Cabai Merah Keriting',
-        hub_name: 'Gapoktan Tani Makmur',
-        quantity_kg: 120,
-        total_farmer_amount: 3360000,
-        total_hub_fee: 336000,
-        total_platform_fee: 168000,
-        grand_total: 3864000,
-        completed_at: '2026-11-26T16:30:00Z',
-    },
-    {
-        id: 'hist-2',
-        order_code: 'TR-20261118-09B4',
-        xendit_invoice_id: 'INV-XND-64019',
-        xendit_payment_url:
-            'https://checkout-staging.xendit.co/web/INV-XND-64019',
-        commodity_name: 'Tomat Servo Grade A',
-        hub_name: 'Gapoktan Subur Rahayu',
-        quantity_kg: 250,
-        total_farmer_amount: 2125000,
-        total_hub_fee: 250000,
-        total_platform_fee: 125000,
-        grand_total: 2500000,
-        completed_at: '2026-11-19T11:15:00Z',
-    },
-];
 
 function formatRupiah(amount: number): string {
     return `Rp ${new Intl.NumberFormat('id-ID').format(Math.round(amount))}`;
@@ -71,7 +38,7 @@ function formatDateTimeId(dateString: string): string {
 }
 
 export default function OrderHistory({ orders }: OrderHistoryProps) {
-    const historyList = orders ?? SAMPLE_COMPLETED_ORDERS;
+    const historyList = orders;
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedInvoice, setSelectedInvoice] =
         useState<CompletedOrderHistoryItem | null>(null);
@@ -117,11 +84,12 @@ export default function OrderHistory({ orders }: OrderHistoryProps) {
                             Status Rekonsiliasi Xendit
                         </span>
                         <div className="mt-2 text-2xl font-bold text-[#15803D] tabular-nums">
-                            100% Terverifikasi
+                            {historyList.length > 0 ? '100% Terverifikasi' : '-'}
                         </div>
                         <p className="mt-1 text-xs text-gray-500">
-                            Seluruh invoice telah lunas dan dicairkan sesuai
-                            split-pricing
+                            {historyList.length > 0
+                                ? 'Seluruh invoice selesai pada arsip ini telah tercatat lunas'
+                                : 'Belum ada transaksi selesai untuk direkonsiliasi'}
                         </p>
                     </div>
                 </div>

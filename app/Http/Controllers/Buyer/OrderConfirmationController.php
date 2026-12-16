@@ -42,6 +42,9 @@ class OrderConfirmationController extends Controller
 
         $xenditService->disburseToFarmerAndHub($order);
 
-        return back();
+        return back()->with(
+            'success',
+            "Pesanan {$order->order_code} berhasil dikonfirmasi. Escrow sedang dicairkan ke Petani dan Hub.",
+        );
     }
 }

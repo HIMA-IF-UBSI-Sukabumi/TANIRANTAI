@@ -25,28 +25,13 @@ export interface DeliveryOrderDetail {
 
 interface DeliveryDetailProps {
     orderId: string;
-    order?: DeliveryOrderDetail;
+    order: DeliveryOrderDetail;
 }
 
-const SAMPLE_DELIVERY_DETAIL: DeliveryOrderDetail = {
-    id: 'deliv-1',
-    order_code: 'TR-20261203-11C2',
-    commodity_name: 'Cabai Keriting Merah',
-    quantity_kg: 100,
-    buyer_business_name: 'Resto Sunda Rasa',
-    outlet_address: 'Jl. Raya Cianjur No. 42, Cianjur',
-    pic_name: 'Hendra Wijaya',
-    status: 'IN_TRANSIT',
-};
-
 export default function DeliveryDetail({
-    orderId,
     order,
 }: DeliveryDetailProps) {
-    const activeOrder: DeliveryOrderDetail = order ?? {
-        ...SAMPLE_DELIVERY_DETAIL,
-        id: orderId,
-    };
+    const activeOrder = order;
 
     const [locating, setLocating] = useState(false);
     const [gpsStatus, setGpsStatus] = useState<string>(
@@ -56,10 +41,10 @@ export default function DeliveryDetail({
 
     const { data, setData, post, processing, errors, setError, clearErrors } =
         useForm({
-            courier_name: 'Dedi Kurniawan — Pikap L300',
+            courier_name: '',
             recipient_name: activeOrder.pic_name,
-            latitude: '-6.81680000',
-            longitude: '107.14250000',
+            latitude: '',
+            longitude: '',
             pod_photo: null as File | null,
         });
 

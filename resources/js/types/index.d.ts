@@ -88,6 +88,7 @@ export interface PreOrder {
     grand_total: string;
     status: PreOrderStatus;
     xendit_invoice_id: string | null;
+    xendit_payment_id: string | null;
     xendit_payment_url: string | null;
     delivered_at: string | null;
     completed_at: string | null;
@@ -134,6 +135,7 @@ export interface Dispute {
     evidence_photo_url: string;
     status: DisputeStatus;
     refund_amount_buyer: string;
+    xendit_refund_id: string | null;
     admin_notes: string | null;
     resolved_at: string | null;
 }

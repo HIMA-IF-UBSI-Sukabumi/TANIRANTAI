@@ -41,7 +41,8 @@ class EscrowDisbursementTest extends TestCase
 
         $this->actingAs($buyer)
             ->post(route('buyer.orders.confirm', $order))
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHas('success', "Pesanan {$order->order_code} berhasil dikonfirmasi. Escrow sedang dicairkan ke Petani dan Hub.");
 
         $this->assertDatabaseHas('pre_orders', [
             'id' => $order->id,

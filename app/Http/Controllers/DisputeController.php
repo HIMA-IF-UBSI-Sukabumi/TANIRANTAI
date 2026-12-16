@@ -72,7 +72,10 @@ class DisputeController extends Controller
             $lockedOrder->update(['status' => 'DISPUTED']);
         });
 
-        return back();
+        return back()->with(
+            'success',
+            'Komplain berhasil dikirim dan sedang menunggu keputusan mediasi admin.',
+        );
     }
 
     public function resolve(Request $request, Dispute $dispute, XenditService $xenditService): RedirectResponse
@@ -192,7 +195,12 @@ class DisputeController extends Controller
 
         $xenditService->disburseToFarmerAndHub($dispute->preOrder);
 
-        return back();
+        return back()->with(
+            'success',
+            $dispute->status === 'RESOLVED_REFUND'
+                ? 'Sengketa selesai: refund buyer berhasil diproses dan sisa escrow dicairkan.'
+                : 'Sengketa selesai: komplain ditolak dan escrow dicairkan penuh.',
+        );
     }
 
     private function recalculateHubDisputeRate(GapoktanHub $hub): void

@@ -40,7 +40,8 @@ class DisputeControllerTest extends TestCase
             'reason_category' => 'DAMAGED_GOODS',
             'description' => 'Barang diterima dalam keadaan rusak.',
             'evidence_photo' => UploadedFile::fake()->create('damage.jpg', 100, 'image/jpeg'),
-        ])->assertRedirect();
+        ])->assertRedirect()
+            ->assertSessionHas('success', 'Komplain berhasil dikirim dan sedang menunggu keputusan mediasi admin.');
 
         $order->refresh();
         $this->assertSame('DISPUTED', $order->status);
@@ -104,7 +105,8 @@ class DisputeControllerTest extends TestCase
             'decision' => 'RESOLVED_REFUND',
             'refund_amount_buyer' => '110.00',
             'admin_notes' => 'Refund parsial disetujui.',
-        ])->assertRedirect();
+        ])->assertRedirect()
+            ->assertSessionHas('success', 'Sengketa selesai: refund buyer berhasil diproses dan sisa escrow dicairkan.');
 
         $this->assertDatabaseHas('disputes', [
             'id' => $dispute->id,
@@ -194,7 +196,8 @@ class DisputeControllerTest extends TestCase
         $this->actingAs($admin)->post(route('admin.disputes.resolve', $dispute), [
             'decision' => 'RESOLVED_REJECTED',
             'admin_notes' => 'Bukti tidak mendukung klaim.',
-        ])->assertRedirect();
+        ])->assertRedirect()
+            ->assertSessionHas('success', 'Sengketa selesai: komplain ditolak dan escrow dicairkan penuh.');
 
         $this->assertDatabaseHas('disputes', [
             'id' => $dispute->id,

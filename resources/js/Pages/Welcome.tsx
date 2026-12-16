@@ -12,6 +12,7 @@ import PriceCalculator from '@/Components/PriceCalculator';
 import { PageProps } from '@/types';
 
 interface HarvestPreviewItem {
+    id: string;
     commodity: string;
     hub: string;
     harvestDate: string;
@@ -20,32 +21,9 @@ interface HarvestPreviewItem {
     b2bPricePerKg: number;
 }
 
-const HARVEST_PREVIEWS: HarvestPreviewItem[] = [
-    {
-        commodity: 'Tomat Servo Grade A',
-        hub: 'Gapoktan Tani Makmur • Lembang',
-        harvestDate: '12 Des 2026',
-        totalKg: 500,
-        remainingKg: 350,
-        b2bPricePerKg: 10000,
-    },
-    {
-        commodity: 'Cabai Keriting Merah',
-        hub: 'Gapoktan Tani Makmur • Lembang',
-        harvestDate: '16 Des 2026',
-        totalKg: 300,
-        remainingKg: 250,
-        b2bPricePerKg: 35000,
-    },
-    {
-        commodity: 'Buncis Kenya Ekspor',
-        hub: 'Gapoktan Subur Rahayu • Pangalengan',
-        harvestDate: '09 Des 2026',
-        totalKg: 250,
-        remainingKg: 250,
-        b2bPricePerKg: 16000,
-    },
-];
+interface WelcomeProps extends PageProps {
+    listings: HarvestPreviewItem[];
+}
 
 const WORKFLOW_STEPS = [
     {
@@ -96,8 +74,17 @@ function formatRupiah(amount: number): string {
     return `Rp ${new Intl.NumberFormat('id-ID').format(amount)}`;
 }
 
-export default function Welcome() {
+function formatDateId(dateString: string): string {
+    return new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    }).format(new Date(dateString));
+}
+
+export default function Welcome({ listings }: WelcomeProps) {
     const { auth } = usePage<PageProps>().props;
+    const harvestList = listings;
 
     return (
         <>
@@ -283,16 +270,26 @@ export default function Welcome() {
                             </Link>
                         </div>
 
+                        {harvestList.length === 0 ? (
+                            <div className="bg-white border border-[#E5E7EB] rounded-lg p-8 text-center text-sm text-gray-500">
+                                Belum ada jadwal panen aktif saat ini.
+                            </div>
+                        ) : (
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            {HARVEST_PREVIEWS.map((item) => {
+                            {harvestList.map((item) => {
                                 const bookedKg = item.totalKg - item.remainingKg;
-                                const availablePercent = Math.round(
-                                    ((item.totalKg - bookedKg) / item.totalKg) * 100
-                                );
+                                const availablePercent =
+                                    item.totalKg > 0
+                                        ? Math.round(
+                                              ((item.totalKg - bookedKg) /
+                                                  item.totalKg) *
+                                                  100
+                                          )
+                                        : 0;
 
                                 return (
                                     <div
-                                        key={item.commodity}
+                                        key={item.id}
                                         className="bg-white border border-[#E5E7EB] hover:border-[#15803D] transition-colors rounded-lg p-6 flex flex-col justify-between"
                                     >
                                         <div>
@@ -302,7 +299,9 @@ export default function Welcome() {
                                                 </span>
                                                 <span className="inline-flex items-center gap-1 tabular-nums">
                                                     <Calendar className="w-3.5 h-3.5" />
-                                                    {item.harvestDate}
+                                                    {formatDateId(
+                                                        item.harvestDate
+                                                    )}
                                                 </span>
                                             </div>
 
@@ -358,6 +357,7 @@ export default function Welcome() {
                                 );
                             })}
                         </div>
+                        )}
                     </section>
 
                     {/* 5. Section #alur-kerja — 3-Step Workflow */}

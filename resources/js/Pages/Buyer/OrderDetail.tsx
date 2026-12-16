@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
@@ -52,46 +52,8 @@ export interface BuyerOrderDetailData {
 
 interface OrderDetailProps {
     orderId: string;
-    order?: BuyerOrderDetailData;
+    order: BuyerOrderDetailData;
 }
-
-const SAMPLE_ORDER_DETAIL: BuyerOrderDetailData = {
-    id: 'sample-order-1',
-    order_code: 'TR-20261201-8X9A',
-    commodity_name: 'Tomat Servo Grade A',
-    hub_name: 'Gapoktan Tani Makmur',
-    farmer_name: 'Budi Santoso',
-    quantity_kg: 200,
-    total_farmer_amount: 2000000,
-    total_hub_fee: 200000,
-    total_platform_fee: 100000,
-    grand_total: 2300000,
-    status: 'DELIVERED',
-    xendit_invoice_id: 'INV-XND-88912',
-    xendit_payment_url: null,
-    delivered_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    completed_at: null,
-    qc_report: {
-        gross_weight_kg: 205.5,
-        grade_a_weight_kg: 200.0,
-        grade_b_weight_kg: 4.0,
-        reject_weight_kg: 1.5,
-        qc_photo_url:
-            'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80',
-        inspection_notes:
-            'Kematangan merata 85%, kemasan krat plastik berventilasi.',
-        inspected_at: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
-    },
-    delivery_proof: {
-        courier_name: 'Armada Hub Gapoktan (D 8412 XY)',
-        recipient_name: 'Rina Wijaya (PIC Kopi Nusantara)',
-        pod_photo_url:
-            'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
-        latitude: '-6.91750000',
-        longitude: '107.60910000',
-        received_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    },
-};
 
 const SUPPLY_CHAIN_STEPS: { key: PreOrderStatus; label: string }[] = [
     { key: 'PRE_ORDERED', label: 'Dibayar' },
@@ -149,16 +111,8 @@ function getStepIndex(status: PreOrderStatus): number {
     }
 }
 
-export default function OrderDetail({ orderId, order }: OrderDetailProps) {
-    const initialOrder: BuyerOrderDetailData = order ?? {
-        ...SAMPLE_ORDER_DETAIL,
-        id: orderId,
-    };
-
-    const [localStatus, setLocalStatus] = useState<PreOrderStatus>(
-        initialOrder.status
-    );
-    const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+export default function OrderDetail({ order }: OrderDetailProps) {
+    const [confirming, setConfirming] = useState(false);
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const [showDisputeModal, setShowDisputeModal] = useState(false);
     const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
@@ -170,14 +124,14 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
     });
 
     const deadlineMs = useMemo(() => {
-        if (!initialOrder.delivered_at) {
+        if (!order.delivered_at) {
             return null;
         }
-        return new Date(initialOrder.delivered_at).getTime() + 12 * 3600 * 1000;
-    }, [initialOrder.delivered_at]);
+        return new Date(order.delivered_at).getTime() + 12 * 3600 * 1000;
+    }, [order.delivered_at]);
 
     useEffect(() => {
-        if (!deadlineMs || localStatus !== 'DELIVERED') {
+        if (!deadlineMs || order.status !== 'DELIVERED') {
             setRemainingSeconds(0);
             return;
         }
@@ -194,7 +148,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
         const timer = setInterval(updateCountdown, 1000);
 
         return () => clearInterval(timer);
-    }, [deadlineMs, localStatus]);
+    }, [deadlineMs, order.status]);
 
     const countdownDisplay = useMemo(() => {
         const hrs = Math.floor(remainingSeconds / 3600);
@@ -203,13 +157,20 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
         return `${String(hrs).padStart(2, '0')} jam ${String(mins).padStart(2, '0')} menit ${String(secs).padStart(2, '0')} detik`;
     }, [remainingSeconds]);
 
-    const activeStepIndex = getStepIndex(localStatus);
+    const activeStepIndex = getStepIndex(order.status);
 
     const handleConfirmReceived = () => {
-        setLocalStatus('COMPLETED');
-        setShowConfirmModal(false);
-        setActionFeedback(
-            'Penerimaan barang dikonfirmasi sesuai. Dana escrow siap dicairkan ke Petani & Hub Gapoktan.'
+        setConfirming(true);
+        router.post(
+            `/buyer/orders/${order.id}/confirm`,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setConfirming(false);
+                    setShowConfirmModal(false);
+                },
+            }
         );
     };
 
@@ -222,16 +183,17 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
             );
             return;
         }
-        setLocalStatus('DISPUTED');
-        setShowDisputeModal(false);
-        setActionFeedback(
-            'Komplain berhasil diajukan. Pencairan dana escrow ditahan sementara untuk peninjauan Admin.'
-        );
+
+        disputeForm.post(`/buyer/orders/${order.id}/dispute`, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => setShowDisputeModal(false),
+        });
     };
 
     return (
-        <AuthenticatedLayout title={`Detail Pesanan ${initialOrder.order_code}`}>
-            <Head title={`Detail ${initialOrder.order_code}`} />
+        <AuthenticatedLayout title={`Detail Pesanan ${order.order_code}`}>
+            <Head title={`Detail ${order.order_code}`} />
 
             <div className="max-w-[1080px] mx-auto space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -243,14 +205,8 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                         Kembali ke Pesanan Saya
                     </Link>
 
-                    <StatusBadge status={localStatus} variant="order" size="md" />
+                    <StatusBadge status={order.status} variant="order" size="md" />
                 </div>
-
-                {actionFeedback && (
-                    <div className="rounded-lg border border-[#DCFCE7] bg-[#F0FDF4] px-4 py-3 text-xs text-[#15803D]">
-                        {actionFeedback}
-                    </div>
-                )}
 
                 {/* 1. 6-Stage Supply Chain Stepper */}
                 <section className="bg-white border border-[#E5E7EB] rounded-lg p-6">
@@ -259,7 +215,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                             Pelacakan 6 Tahap Rantai Pasok
                         </span>
                         <span className="text-xs text-gray-500 tabular-nums">
-                            Kode: {initialOrder.order_code}
+                            Kode: {order.order_code}
                         </span>
                     </div>
 
@@ -278,8 +234,8 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                             </div>
 
                             {SUPPLY_CHAIN_STEPS.map((step, index) => {
-                                const isCompleted = index < activeStepIndex || (index === 5 && localStatus === 'COMPLETED');
-                                const isCurrent = index === activeStepIndex && localStatus !== 'COMPLETED';
+                                const isCompleted = index < activeStepIndex || (index === 5 && order.status === 'COMPLETED');
+                                const isCurrent = index === activeStepIndex && order.status !== 'COMPLETED';
 
                                 return (
                                     <div
@@ -324,7 +280,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                 </section>
 
                 {/* 2. 12-Hour Verification Banner */}
-                {localStatus === 'DELIVERED' && (
+                {order.status === 'DELIVERED' && (
                     <section className="border border-amber-300 bg-amber-50 rounded-lg p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                         <div className="flex items-start gap-3">
                             <div className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
@@ -341,7 +297,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                     </span>
                                     . Dana escrow{' '}
                                     <span className="font-semibold tabular-nums">
-                                        {formatRupiah(initialOrder.grand_total)}
+                                        {formatRupiah(order.grand_total)}
                                     </span>{' '}
                                     akan cair otomatis jika tidak ada komplain
                                     setelah batas 12 jam.
@@ -388,12 +344,9 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                             {/* QC Hub Photo */}
                             <div className="border border-[#E5E7EB] rounded-lg overflow-hidden bg-[#F9FAFB]">
                                 <div className="h-44 bg-gray-100 flex items-center justify-center overflow-hidden">
-                                    {initialOrder.qc_report?.qc_photo_url ? (
+                                    {order.qc_report?.qc_photo_url ? (
                                         <img
-                                            src={
-                                                initialOrder.qc_report
-                                                    .qc_photo_url
-                                            }
+                                            src={order.qc_report.qc_photo_url}
                                             alt="Foto QC Gapoktan Hub"
                                             className="w-full h-full object-cover"
                                         />
@@ -408,17 +361,17 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                     <div className="font-semibold text-gray-900">
                                         1. Foto QC Gapoktan Hub
                                     </div>
-                                    {initialOrder.qc_report ? (
+                                    {order.qc_report ? (
                                         <>
                                             <div className="text-gray-600 tabular-nums">
                                                 Kotor:{' '}
                                                 {
-                                                    initialOrder.qc_report
+                                                    order.qc_report
                                                         .gross_weight_kg
                                                 }{' '}
                                                 kg • Grade A:{' '}
                                                 {
-                                                    initialOrder.qc_report
+                                                    order.qc_report
                                                         .grade_a_weight_kg
                                                 }{' '}
                                                 kg
@@ -426,8 +379,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                             <div className="text-[11px] text-gray-500">
                                                 Diperiksa:{' '}
                                                 {formatDateTimeId(
-                                                    initialOrder.qc_report
-                                                        .inspected_at
+                                                    order.qc_report.inspected_at
                                                 )}
                                             </div>
                                         </>
@@ -442,11 +394,10 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                             {/* POD Photo */}
                             <div className="border border-[#E5E7EB] rounded-lg overflow-hidden bg-[#F9FAFB]">
                                 <div className="h-44 bg-gray-100 flex items-center justify-center overflow-hidden">
-                                    {initialOrder.delivery_proof
-                                        ?.pod_photo_url ? (
+                                    {order.delivery_proof?.pod_photo_url ? (
                                         <img
                                             src={
-                                                initialOrder.delivery_proof
+                                                order.delivery_proof
                                                     .pod_photo_url
                                             }
                                             alt="Foto Bukti Serah Terima (POD)"
@@ -463,26 +414,19 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                     <div className="font-semibold text-gray-900">
                                         2. Foto Serah Terima (POD)
                                     </div>
-                                    {initialOrder.delivery_proof ? (
+                                    {order.delivery_proof ? (
                                         <>
                                             <div className="text-gray-600">
                                                 Penerima:{' '}
                                                 {
-                                                    initialOrder.delivery_proof
+                                                    order.delivery_proof
                                                         .recipient_name
                                                 }
                                             </div>
                                             <div className="flex items-center gap-1 text-[11px] text-gray-500 tabular-nums">
                                                 <MapPin className="w-3 h-3 text-[#15803D]" />
-                                                {
-                                                    initialOrder.delivery_proof
-                                                        .latitude
-                                                }
-                                                ,{' '}
-                                                {
-                                                    initialOrder.delivery_proof
-                                                        .longitude
-                                                }
+                                                {order.delivery_proof.latitude},{' '}
+                                                {order.delivery_proof.longitude}
                                             </div>
                                         </>
                                     ) : (
@@ -502,8 +446,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                 Rincian Kontrak &amp; Escrow
                             </h3>
                             <p className="text-xs text-gray-500 mt-0.5">
-                                {initialOrder.commodity_name} •{' '}
-                                {initialOrder.quantity_kg} kg
+                                {order.commodity_name} • {order.quantity_kg} kg
                             </p>
                         </div>
 
@@ -511,7 +454,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                             <div className="flex justify-between">
                                 <span className="text-gray-500">Petani</span>
                                 <span className="font-medium text-gray-900">
-                                    {initialOrder.farmer_name}
+                                    {order.farmer_name}
                                 </span>
                             </div>
                             <div className="flex justify-between">
@@ -519,7 +462,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                     Hub Gapoktan
                                 </span>
                                 <span className="font-medium text-gray-900">
-                                    {initialOrder.hub_name}
+                                    {order.hub_name}
                                 </span>
                             </div>
                             <div className="flex justify-between">
@@ -527,7 +470,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                     Invoice Xendit
                                 </span>
                                 <span className="font-mono text-gray-900">
-                                    {initialOrder.xendit_invoice_id ?? '-'}
+                                    {order.xendit_invoice_id ?? '-'}
                                 </span>
                             </div>
 
@@ -538,9 +481,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                     Hak Petani
                                 </span>
                                 <span className="text-gray-900 tabular-nums">
-                                    {formatRupiah(
-                                        initialOrder.total_farmer_amount
-                                    )}
+                                    {formatRupiah(order.total_farmer_amount)}
                                 </span>
                             </div>
                             <div className="flex justify-between">
@@ -548,7 +489,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                     Biaya QC &amp; Logistik Hub (10%)
                                 </span>
                                 <span className="text-gray-900 tabular-nums">
-                                    {formatRupiah(initialOrder.total_hub_fee)}
+                                    {formatRupiah(order.total_hub_fee)}
                                 </span>
                             </div>
                             <div className="flex justify-between">
@@ -556,9 +497,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                     Biaya Platform Escrow (5%)
                                 </span>
                                 <span className="text-gray-900 tabular-nums">
-                                    {formatRupiah(
-                                        initialOrder.total_platform_fee
-                                    )}
+                                    {formatRupiah(order.total_platform_fee)}
                                 </span>
                             </div>
 
@@ -567,7 +506,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                     Grand Total
                                 </span>
                                 <span className="text-base font-bold text-[#15803D] tabular-nums">
-                                    {formatRupiah(initialOrder.grand_total)}
+                                    {formatRupiah(order.grand_total)}
                                 </span>
                             </div>
                         </div>
@@ -586,7 +525,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                             Dengan mengonfirmasi, Anda menyatakan barang telah
                             diterima sesuai kualitas dan kuantitas. Dana escrow{' '}
                             <strong className="text-gray-900 tabular-nums">
-                                {formatRupiah(initialOrder.grand_total)}
+                                {formatRupiah(order.grand_total)}
                             </strong>{' '}
                             akan diteruskan ke Petani dan Gapoktan Hub.
                         </p>
@@ -594,6 +533,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                         <div className="mt-6 flex items-center justify-end gap-2.5">
                             <button
                                 type="button"
+                                disabled={confirming}
                                 onClick={() => setShowConfirmModal(false)}
                                 className="rounded-md border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
                             >
@@ -601,10 +541,13 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                             </button>
                             <button
                                 type="button"
+                                disabled={confirming}
                                 onClick={handleConfirmReceived}
-                                className="rounded-md bg-[#15803D] hover:bg-[#166534] px-4 py-2 text-xs font-medium text-white cursor-pointer"
+                                className="rounded-md bg-[#15803D] hover:bg-[#166534] px-4 py-2 text-xs font-medium text-white disabled:opacity-50 cursor-pointer"
                             >
-                                Ya, Konfirmasi Selesai
+                                {confirming
+                                    ? 'Memproses...'
+                                    : 'Ya, Konfirmasi Selesai'}
                             </button>
                         </div>
                     </div>
@@ -689,6 +632,11 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                     placeholder="Jelaskan ketidaksesuaian yang ditemukan saat barang diterima..."
                                     className="mt-1.5 block w-full p-3 text-sm bg-white border border-[#D1D5DB] rounded-lg focus:border-[#15803D] focus:outline-none"
                                 />
+                                {disputeForm.errors.description && (
+                                    <p className="mt-1 text-xs text-red-600">
+                                        {disputeForm.errors.description}
+                                    </p>
+                                )}
                             </div>
 
                             <ImageUploader
@@ -705,6 +653,7 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                             <div className="pt-2 flex items-center justify-end gap-2.5">
                                 <button
                                     type="button"
+                                    disabled={disputeForm.processing}
                                     onClick={() => setShowDisputeModal(false)}
                                     className="rounded-md border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
                                 >
@@ -712,9 +661,12 @@ export default function OrderDetail({ orderId, order }: OrderDetailProps) {
                                 </button>
                                 <button
                                     type="submit"
-                                    className="rounded-md bg-[#B91C1C] hover:bg-red-800 px-4 py-2 text-xs font-medium text-white cursor-pointer"
+                                    disabled={disputeForm.processing}
+                                    className="rounded-md bg-[#B91C1C] hover:bg-red-800 px-4 py-2 text-xs font-medium text-white disabled:opacity-50 cursor-pointer"
                                 >
-                                    Kirim Komplain
+                                    {disputeForm.processing
+                                        ? 'Mengirim...'
+                                        : 'Kirim Komplain'}
                                 </button>
                             </div>
                         </form>

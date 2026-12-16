@@ -66,6 +66,8 @@ class GapoktanOrderFulfillmentTest extends TestCase
     public function test_gapoktan_can_mark_order_in_transit(): void
     {
         [$gapoktan, $order] = $this->createGapoktanAndOrder();
+        Storage::fake('public');
+        $this->completeQc($gapoktan, $order);
 
         $this->actingAs($gapoktan)
             ->post(route('gapoktan.orders.in-transit', $order))
@@ -78,6 +80,7 @@ class GapoktanOrderFulfillmentTest extends TestCase
     {
         [$gapoktan, $order] = $this->createGapoktanAndOrder();
         Storage::fake('public');
+        $this->completeQc($gapoktan, $order);
         $this->travelTo('2026-12-09 09:22:21');
 
         $this->actingAs($gapoktan)->post(route('gapoktan.orders.deliver', $order), [
@@ -102,6 +105,20 @@ class GapoktanOrderFulfillmentTest extends TestCase
         $proof = $order->deliveryProof;
         $this->assertStringStartsWith('/storage/delivery-pod/', $proof->pod_photo_url);
         Storage::disk('public')->assertExists(substr($proof->pod_photo_url, strlen('/storage/')));
+    }
+
+    private function completeQc(User $gapoktan, PreOrder $order): void
+    {
+        $this->actingAs($gapoktan)
+            ->post(route('gapoktan.orders.qc', $order), [
+                'gross_weight_kg' => '12.50',
+                'grade_a_weight_kg' => '10.00',
+                'grade_b_weight_kg' => '1.50',
+                'reject_weight_kg' => '1.00',
+                'qc_photo' => UploadedFile::fake()->create('scale.jpg', 100, 'image/jpeg'),
+                'inspection_notes' => 'Lulus inspeksi.',
+            ])
+            ->assertSessionHasNoErrors();
     }
 
     /** @return array{User, PreOrder} */

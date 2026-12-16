@@ -20,17 +20,17 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
     const { auth } = usePage<PageProps>().props;
     const [locating, setLocating] = useState(false);
     const [gpsFeedback, setGpsFeedback] = useState<string | null>(null);
-    const [savedFeedback, setSavedFeedback] = useState<string | null>(null);
 
-    const { data, setData, errors } = useForm({
-        business_name: profile?.business_name ?? auth.user?.name ?? '',
-        business_type: (profile?.business_type ?? 'CAFE') as BusinessType,
-        outlet_address: profile?.outlet_address ?? '',
-        latitude: profile?.latitude ?? '-6.91750000',
-        longitude: profile?.longitude ?? '107.60910000',
-        pic_name: profile?.pic_name ?? auth.user?.name ?? '',
-        pic_phone: profile?.pic_phone ?? auth.user?.phone_number ?? '',
-    });
+    const { data, setData, put, processing, errors, recentlySuccessful } =
+        useForm({
+            business_name: profile?.business_name ?? auth.user?.name ?? '',
+            business_type: (profile?.business_type ?? '') as BusinessType,
+            outlet_address: profile?.outlet_address ?? '',
+            latitude: profile?.latitude ?? '',
+            longitude: profile?.longitude ?? '',
+            pic_name: profile?.pic_name ?? auth.user?.name ?? '',
+            pic_phone: profile?.pic_phone ?? auth.user?.phone_number ?? '',
+        });
 
     const handleGetGps = () => {
         if (!navigator.geolocation) {
@@ -65,9 +65,9 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        setSavedFeedback(
-            'Data profil bisnis dan koordinat outlet siap disimpan ke backend.'
-        );
+        put('/buyer/profile', {
+            preserveScroll: true,
+        });
     };
 
     return (
@@ -94,9 +94,9 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
                         </span>
                     </div>
 
-                    {savedFeedback && (
+                    {recentlySuccessful && (
                         <div className="mt-4 rounded-md border border-[#DCFCE7] bg-[#F0FDF4] px-4 py-3 text-xs text-[#15803D]">
-                            {savedFeedback}
+                            Profil bisnis B2B berhasil disimpan.
                         </div>
                     )}
 
@@ -144,6 +144,9 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
                                     }
                                     className="mt-1.5 block w-full h-10 px-3 text-sm bg-white border border-[#D1D5DB] rounded-lg focus:border-[#15803D] focus:outline-none"
                                 >
+                                    <option value="" disabled>
+                                        Pilih kategori bisnis
+                                    </option>
                                     {BUSINESS_TYPES.map((type) => (
                                         <option
                                             key={type.value}
@@ -153,6 +156,11 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
                                         </option>
                                     ))}
                                 </select>
+                                {errors.business_type && (
+                                    <p className="mt-1 text-xs text-red-600">
+                                        {errors.business_type}
+                                    </p>
+                                )}
                             </div>
                         </div>
 
@@ -174,6 +182,11 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
                                     required
                                     className="mt-1.5 block w-full h-10 px-3 text-sm bg-white border border-[#D1D5DB] rounded-lg focus:border-[#15803D] focus:outline-none"
                                 />
+                                {errors.pic_name && (
+                                    <p className="mt-1 text-xs text-red-600">
+                                        {errors.pic_name}
+                                    </p>
+                                )}
                             </div>
 
                             <div>
@@ -193,6 +206,11 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
                                     required
                                     className="mt-1.5 block w-full h-10 px-3 text-sm bg-white border border-[#D1D5DB] rounded-lg focus:border-[#15803D] focus:outline-none tabular-nums"
                                 />
+                                {errors.pic_phone && (
+                                    <p className="mt-1 text-xs text-red-600">
+                                        {errors.pic_phone}
+                                    </p>
+                                )}
                             </div>
                         </div>
 
@@ -214,6 +232,11 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
                                 placeholder="Jl. Braga No. 88, Kota Bandung, Jawa Barat"
                                 className="mt-1.5 block w-full p-3 text-sm bg-white border border-[#D1D5DB] rounded-lg focus:border-[#15803D] focus:outline-none"
                             />
+                            {errors.outlet_address && (
+                                <p className="mt-1 text-xs text-red-600">
+                                    {errors.outlet_address}
+                                </p>
+                            )}
                         </div>
 
                         {/* GPS Coordinates Section */}
@@ -259,6 +282,11 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
                                         required
                                         className="mt-1 block w-full h-9 px-3 font-mono text-xs bg-white border border-[#D1D5DB] rounded-md focus:border-[#15803D] focus:outline-none tabular-nums"
                                     />
+                                    {errors.latitude && (
+                                        <p className="mt-1 text-xs text-red-600">
+                                            {errors.latitude}
+                                        </p>
+                                    )}
                                 </div>
 
                                 <div>
@@ -278,6 +306,11 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
                                         required
                                         className="mt-1 block w-full h-9 px-3 font-mono text-xs bg-white border border-[#D1D5DB] rounded-md focus:border-[#15803D] focus:outline-none tabular-nums"
                                     />
+                                    {errors.longitude && (
+                                        <p className="mt-1 text-xs text-red-600">
+                                            {errors.longitude}
+                                        </p>
+                                    )}
                                 </div>
                             </div>
 
@@ -291,9 +324,12 @@ export default function BusinessProfile({ profile }: BusinessProfileProps) {
                         <div className="pt-2 flex justify-end">
                             <button
                                 type="submit"
-                                className="rounded-lg bg-[#15803D] hover:bg-[#166534] px-5 py-2.5 text-sm font-medium text-white transition-colors cursor-pointer"
+                                disabled={processing}
+                                className="rounded-lg bg-[#15803D] hover:bg-[#166534] px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 transition-colors cursor-pointer"
                             >
-                                Simpan Profil Bisnis
+                                {processing
+                                    ? 'Menyimpan...'
+                                    : 'Simpan Profil Bisnis'}
                             </button>
                         </div>
                     </form>
