@@ -161,7 +161,7 @@ Tip menguji HP-10 tanpa menunggu 12 jam: ubah `delivered_at` order uji menjadi 1
 
 - **Data seeder order `0005`:** laporan QC memiliki Grade A 185 kg untuk pesanan 200 kg. Alur aplikasi (EC-04) menolak QC seperti itu, jadi data ini hanya mungkin ada lewat seeder. Pertimbangkan menyesuaikan seeder agar konsisten.
 - **`dispute_rate` seeder:** angka 4,20 pada hub Sari Tani Dieng ditetapkan langsung. Saat ada sengketa diputuskan, aplikasi menghitung ulang dari data order, sehingga angka seeder tertimpa (lihat EC-15).
-- **Frontend yang belum tersambung ke endpoint baru:** tombol verifikasi di `HubVerification` masih mengubah state lokal (belum memanggil `PATCH /admin/hubs/{hub}/verify`), dan tombol simpan di `BusinessProfile` belum memanggil `PUT /buyer/profile`. Uji endpoint-nya lewat tes otomatis atau API client sampai FE tersambung.
+- **Frontend sudah tersambung ke endpoint nyata:** seluruh 20 halaman Inertia (termasuk 20 halaman domain di `resources/js/Pages/` yang dipetakan di `routes/web.php`) memiliki route dan data nyata dari controller; tidak ada halaman yang masih berupa placeholder `SectionPlaceholder`. Tombol verifikasi di `HubVerification` memanggil `POST /admin/hubs/{hub}/toggle-verification` (`resources/js/Pages/Admin/HubVerification.tsx:63-72`), sedangkan tombol simpan di `BusinessProfile` memanggil `PUT /buyer/profile` (`resources/js/Pages/Buyer/BusinessProfile.tsx:66-71`). Endpoint `PATCH /admin/hubs/{hub}/verify` juga tersedia sebagai jalur alternatif. Catatan tambahan: `Admin/EscrowLedger` melakukan filter di sisi klien meskipun controller mendukung `?payout_status=`.
 - **Pencairan dan refund** memanggil layanan Xendit; pengujian manual membutuhkan kredensial sandbox.
 
 ## 8. Log Eksekusi (QA-06)

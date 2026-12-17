@@ -1,77 +1,95 @@
-# TaniRantai
+# TANIRANTAI
 
-B2B Agricultural Pre-Order, Gapoktan Hub QC, and Automated Escrow Platform built with **Laravel 13**, **Inertia.js (React 19 + TypeScript)**, **Tailwind CSS v4**, and **PostgreSQL 16**.
+Platform **B2B pre-order hasil pertanian** yang menghubungkan petani, Gapoktan (hub), buyer B2B, dan admin dalam satu alur terintegrasi.
 
----
+## Ringkasan & Nilai Utama
 
-## Tech Stack
+- **Harga transparan** — harga B2B dipecah jelas: harga petani + biaya hub + biaya platform.
+- **Stok terkunci saat checkout** — kuota panen dipotong atomik untuk mencegah overselling.
+- **Pembayaran aman (escrow)** — dana buyer ditahan lalu dicairkan ke petani & hub setelah pengiriman terverifikasi.
+- **Mutu & pengiriman teraudit** — QC berbasis grade/foto timbangan dan Proof of Delivery (foto + GPS).
+- **Sengketa terkendali** — jendela komplain 12 jam pasca-delivery; keputusan admin memicu refund/pencairan sesuai aturan.
+- **Tata kelola hub** — verifikasi admin dan auto-suspend hub bila tingkat sengketa refund > 5%.
 
-- **Backend:** Laravel 13 (PHP 8.3+)
-- **Frontend:** React 19 + TypeScript + Inertia.js + Tailwind CSS v4 (`@tailwindcss/vite`)
-- **Database:** PostgreSQL 16 (UUID primary keys across all core tables)
-- **Queue / Session / Cache:** `database` driver
-- **Local Orchestration:** Docker Compose (`ops/local/Dockerfile` + `docker-compose.local.yaml`)
+## URL Demo
 
----
+**URL Demo:** _(isi URL deployment di sini)_
+
+## Akun Demo
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@tanirantai.id` | `password` |
+| Gapoktan Hub | `hub@tanirantai.id` | `password` |
+| Petani | `petani@tanirantai.id` | `password` |
+| Buyer | `buyer@tanirantai.id` | `password` |
+
+Akun tambahan: `hub2`/`hub3`, `petani2`/`petani3`, `buyer2`/`buyer3` (pola email sama, password `password`).
+
+## Catatan Demo
+
+- Pembayaran menggunakan **Xendit mode Sandbox** (belum production). Isi `XENDIT_SECRET_KEY` dan `XENDIT_WEBHOOK_TOKEN` pada `.env` untuk uji checkout/webhook/pencairan/refund end-to-end.
+- Data seeded mencakup berbagai status order untuk demo: `PENDING_PAYMENT`, `PRE_ORDERED`, `HARVESTED`, `QC_VERIFIED`, `IN_TRANSIT`, `DELIVERED`, `DISPUTED`, `COMPLETED`, `CANCELLED`.
+- Seluruh 20 halaman Inertia terhubung ke route dan data nyata (bukan placeholder).
 
 ## Quick Start
 
-### Linux / macOS (`Makefile`)
+Prasyarat: Docker + Docker Compose. Gunakan `make` (Linux/macOS) atau `.\dev.ps1` (Windows PowerShell).
 
-1. Initialize environment, build containers, install dependencies, and migrate + seed:
-   ```bash
-   make setup
-   ```
-2. Start all services and Vite HMR dev server:
-   ```bash
-   make up
-   ```
-   - App: `http://localhost:8000`
-   - Adminer (DB GUI): `http://localhost:8080`
+Linux / macOS:
+```bash
+cp .env.example .env
+make setup
+make up
+```
 
-Other useful commands:
-- `make ps` — Check container status
-- `make down` — Stop and remove containers
-- `make db-up` / `make db-down` — Start/stop PostgreSQL & Adminer only
-- `make migrate` — Run pending migrations
-- `make db-fresh` — Fresh migrate, clear caches, and re-seed
-- `make shell` — Interactive shell inside `web` container
-- `make db-cli` — Open PostgreSQL `psql` CLI
-- `make schedule-run` — Manually trigger Laravel scheduler (`escrow:auto-release`)
-- `make logs` — Tail container logs
-
-### Windows PowerShell (`dev.ps1`)
-
+Windows PowerShell:
 ```powershell
+Copy-Item .env.example .env
 .\dev.ps1 setup
 .\dev.ps1 up
 ```
 
-Run `.\dev.ps1 help` to view all available commands (`ps`, `up`, `serve`, `down`, `db-up`, `db-down`, `migrate`, `db-fresh`, `shell`, `db-cli`, `schedule-run`, `logs`).
+Aplikasi: `http://localhost:8000` · Adminer: `http://localhost:8080`
 
----
+`setup` menyiapkan `.env` (jika belum ada), build container, install dependensi, generate app key, link storage, lalu migrasi + seed. `up` menyalakan container dan Vite dev server.
 
-## Port Customization (`.env`)
+### Perintah Makefile
 
-All ports and Docker settings are controlled from `.env` (copied from `.env.example`):
+```text
+make setup        Buat .env, build container, install deps, migrate --seed
+make up           Nyalakan container & Vite dev server (alias: make serve)
+make ps           Status container
+make down         Hentikan container (volume DB tetap)
+make db-up        Nyalakan PostgreSQL & Adminer saja
+make db-down      Hentikan PostgreSQL & Adminer
+make migrate      Jalankan migrasi
+make db-fresh     Migrasi ulang, bersihkan cache, seed ulang
+make shell        Shell ke container aplikasi
+make db-cli       psql ke PostgreSQL
+make schedule-run Jalankan scheduler (auto-release escrow) manual
+make logs         Ikuti log container
+```
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `DOCKER_PORT` | `127.0.0.1:8000` | Laravel HTTP port binding |
-| `VITE_PORT` | `5173` | Vite HMR dev server port |
-| `DB_EXTERNAL_PORT` | `5432` | PostgreSQL host port |
-| `ADMINER_PORT` | `8080` | Adminer web UI port |
-| `DOCKER_NAME` | `local-tanirantai` | Docker Compose project name |
+### Perintah PowerShell
 
----
+```powershell
+.\dev.ps1 setup
+.\dev.ps1 up          # alias: serve
+.\dev.ps1 ps
+.\dev.ps1 down
+.\dev.ps1 db-up
+.\dev.ps1 db-down
+.\dev.ps1 migrate
+.\dev.ps1 db-fresh
+.\dev.ps1 shell
+.\dev.ps1 db-cli
+.\dev.ps1 schedule-run
+.\dev.ps1 logs
+.\dev.ps1 help
+```
 
-## Seeded Test Credentials
+## Dokumentasi
 
-All seeded accounts share the default password: `password`
-
-| Role | Email | Identity |
-| --- | --- | --- |
-| `admin` | `admin@tanirantai.id` | Admin TaniRantai |
-| `gapoktan_admin` | `hub@tanirantai.id` | Gapoktan Tani Makmur |
-| `farmer` | `petani@tanirantai.id` | Budi Santoso |
-| `buyer` | `buyer@tanirantai.id` | Kopi Nusantara |
+- [Peran & Alur Kerja](docs/ROLES_AND_FLOWS.md) — ringkasan, tech stack, alur per role, state machine, catatan teknis/demo.
+- [Rencana & Hasil QA](docs/QA_TEST_PLAN.md) — skenario uji, edge case, dan log eksekusi.
