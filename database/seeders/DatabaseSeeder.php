@@ -30,6 +30,7 @@ class DatabaseSeeder extends Seeder
         $listings = $this->seedListings($farmers);
 
         $this->seedOrders($admin, $hubs, $farmers, $buyers, $listings);
+        $this->call(XenditDisputeSeeder::class);
     }
 
     private function user(string $email, string $name, string $role, string $phone): User
