@@ -3,12 +3,14 @@
 namespace Tests\Feature\Api;
 
 use App\Models\BuyerProfile;
+use App\Models\EscrowAndPayoutLedger;
 use App\Models\FarmerProfile;
 use App\Models\GapoktanHub;
 use App\Models\HarvestListing;
 use App\Models\PreOrder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class XenditWebhookTest extends TestCase
@@ -123,6 +125,320 @@ class XenditWebhookTest extends TestCase
         $this->assertDatabaseCount('escrow_and_payout_ledgers', 0);
     }
 
+    public function test_payment_session_completed_callback_creates_escrow_allocations(): void
+    {
+        [$preOrder] = $this->createPreOrder();
+        config(['services.xendit.webhook_token' => self::CALLBACK_TOKEN]);
+
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), [
+                'event' => 'payment_session.completed',
+                'business_id' => 'xendit-business-test',
+                'created' => '2026-12-17T13:00:00Z',
+                'data' => [
+                    'payment_session_id' => 'ps-test-session',
+                    'reference_id' => $preOrder->order_code,
+                    'payment_id' => 'py-test-session-payment',
+                    'status' => 'COMPLETED',
+                    'amount' => 2300,
+                    'currency' => 'IDR',
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Payment processed.');
+
+        $this->assertDatabaseHas('pre_orders', [
+            'id' => $preOrder->id,
+            'status' => 'PRE_ORDERED',
+            'xendit_payment_id' => 'py-test-session-payment',
+        ]);
+        $this->assertDatabaseCount('escrow_and_payout_ledgers', 3);
+    }
+
+    public function test_payment_capture_callback_uses_payment_reference_and_request_amount(): void
+    {
+        [$preOrder] = $this->createPreOrder();
+        config(['services.xendit.webhook_token' => self::CALLBACK_TOKEN]);
+
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), [
+                'event' => 'payment.capture',
+                'business_id' => 'xendit-business-test',
+                'created' => '2026-12-17T13:00:00Z',
+                'data' => [
+                    'reference_id' => $preOrder->order_code,
+                    'payment_id' => 'py-test-captured-payment',
+                    'status' => 'SUCCEEDED',
+                    'request_amount' => 2300,
+                    'currency' => 'IDR',
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Payment processed.');
+
+        $this->assertDatabaseHas('pre_orders', [
+            'id' => $preOrder->id,
+            'status' => 'PRE_ORDERED',
+            'xendit_payment_id' => 'py-test-captured-payment',
+        ]);
+        $this->assertDatabaseCount('escrow_and_payout_ledgers', 3);
+    }
+
+    public function test_payment_capture_with_a_mismatched_amount_does_not_create_escrow(): void
+    {
+        [$preOrder] = $this->createPreOrder();
+        config(['services.xendit.webhook_token' => self::CALLBACK_TOKEN]);
+
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), [
+                'event' => 'payment.capture',
+                'business_id' => 'xendit-business-test',
+                'created' => '2026-12-17T13:00:00Z',
+                'data' => [
+                    'reference_id' => $preOrder->order_code,
+                    'payment_id' => 'py-test-wrong-amount',
+                    'status' => 'SUCCEEDED',
+                    'request_amount' => 2301,
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['data.request_amount']);
+
+        $this->assertDatabaseHas('pre_orders', [
+            'id' => $preOrder->id,
+            'status' => 'PENDING_PAYMENT',
+        ]);
+        $this->assertDatabaseCount('escrow_and_payout_ledgers', 0);
+    }
+
+    public function test_payment_authorization_event_is_acknowledged_without_changing_orders(): void
+    {
+        [$preOrder] = $this->createPreOrder();
+        config(['services.xendit.webhook_token' => self::CALLBACK_TOKEN]);
+
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), [
+                'event' => 'payment.authorization',
+                'business_id' => 'xendit-business-test',
+                'created' => '2026-12-17T13:00:00Z',
+                'data' => [
+                    'reference_id' => $preOrder->order_code,
+                    'payment_id' => 'py-test-authorized-payment',
+                    'status' => 'AUTHORIZED',
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Payment event acknowledged.');
+
+        $this->assertDatabaseHas('pre_orders', [
+            'id' => $preOrder->id,
+            'status' => 'PENDING_PAYMENT',
+        ]);
+        $this->assertDatabaseCount('escrow_and_payout_ledgers', 0);
+    }
+
+    public function test_legacy_payout_notification_updates_ledger_and_ignores_duplicate_callbacks(): void
+    {
+        [$preOrder] = $this->createPaidPreOrder();
+        $ledger = EscrowAndPayoutLedger::query()
+            ->where('pre_order_id', $preOrder->id)
+            ->where('recipient_type', 'FARMER')
+            ->firstOrFail();
+        $ledger->update([
+            'xendit_disbursement_id' => 'disb_legacy_001',
+            'payout_status' => 'PROCESSING',
+        ]);
+        config(['services.xendit.webhook_token' => self::CALLBACK_TOKEN]);
+        $payload = [
+            'id' => 'disb_legacy_001',
+            'external_id' => $preOrder->order_code.'-FARMER',
+            'status' => 'COMPLETED',
+        ];
+        $this->travelTo('2026-12-17 13:00:00');
+
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), $payload)
+            ->assertOk()
+            ->assertJsonPath('message', 'Payout status updated.');
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), $payload)
+            ->assertOk()
+            ->assertJsonPath('message', 'Payout notification already processed.');
+
+        $this->assertDatabaseHas('escrow_and_payout_ledgers', [
+            'id' => $ledger->id,
+            'payout_status' => 'COMPLETED',
+            'disbursed_at' => '2026-12-17 13:00:00',
+        ]);
+    }
+
+    public function test_v3_payout_failed_notification_updates_the_matching_ledger(): void
+    {
+        [$preOrder] = $this->createPaidPreOrder();
+        $ledger = EscrowAndPayoutLedger::query()
+            ->where('pre_order_id', $preOrder->id)
+            ->where('recipient_type', 'GAPOKTAN')
+            ->firstOrFail();
+        $ledger->update([
+            'xendit_disbursement_id' => 'po-test-payout-002',
+            'payout_status' => 'PROCESSING',
+        ]);
+        config(['services.xendit.webhook_token' => self::CALLBACK_TOKEN]);
+
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), [
+                'event' => 'v3_payout.failed',
+                'business_id' => 'xendit-business-test',
+                'created' => '2026-12-17T06:00:00Z',
+                'data' => [
+                    'payout_id' => 'po-test-payout-002',
+                    'status' => 'FAILED',
+                    'reference_id' => $ledger->id,
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Payout status updated.');
+
+        $this->assertDatabaseHas('escrow_and_payout_ledgers', [
+            'id' => $ledger->id,
+            'payout_status' => 'FAILED',
+            'disbursed_at' => null,
+        ]);
+    }
+
+    public function test_v3_payout_succeeded_callback_matches_reference_and_saves_payout_id(): void
+    {
+        [$preOrder] = $this->createPaidPreOrder();
+        $ledger = EscrowAndPayoutLedger::query()
+            ->where('pre_order_id', $preOrder->id)
+            ->where('recipient_type', 'FARMER')
+            ->firstOrFail();
+        $ledger->update(['payout_status' => 'PROCESSING']);
+        config(['services.xendit.webhook_token' => self::CALLBACK_TOKEN]);
+
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), [
+                'event' => 'v3_payout.succeeded',
+                'business_id' => 'xendit-business-test',
+                'created' => '2026-12-17T13:00:00Z',
+                'data' => [
+                    'payout_id' => 'po-test-payout-succeeded',
+                    'status' => 'SUCCEEDED',
+                    'reference_id' => $ledger->id,
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Payout status updated.');
+
+        $this->assertDatabaseHas('escrow_and_payout_ledgers', [
+            'id' => $ledger->id,
+            'xendit_disbursement_id' => 'po-test-payout-succeeded',
+            'payout_status' => 'COMPLETED',
+        ]);
+    }
+
+    public function test_successful_refund_notification_updates_dispute_then_starts_remaining_payouts(): void
+    {
+        [$preOrder, $farmerUser, $hubUser] = $this->createPaidPreOrder();
+        $preOrder->update(['status' => 'COMPLETED']);
+        $dispute = $preOrder->dispute()->create([
+            'buyer_user_id' => $preOrder->buyerProfile->user_id,
+            'reason_category' => 'DAMAGED_GOODS',
+            'description' => 'Barang rusak.',
+            'evidence_photo_url' => '/storage/dispute-evidence/test.jpg',
+            'status' => 'RESOLVED_REFUND',
+            'refund_amount_buyer' => '100.00',
+            'xendit_refund_id' => 'refund_test_001',
+            'xendit_refund_status' => 'PENDING',
+            'resolved_at' => now(),
+        ]);
+        config([
+            'services.xendit.webhook_token' => self::CALLBACK_TOKEN,
+            'services.xendit.secret_key' => 'xnd_development_test_key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'api.xendit.co/disbursements' => Http::sequence()
+                ->push(['id' => 'farmer_remaining_payout', 'status' => 'ACCEPTED'])
+                ->push(['id' => 'hub_remaining_payout', 'status' => 'ACCEPTED']),
+        ]);
+        $payload = [
+            'event' => 'refund.succeeded',
+            'data' => [
+                'refund_id' => 'refund_test_001',
+                'reference_id' => $dispute->id,
+                'status' => 'SUCCEEDED',
+            ],
+        ];
+
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), $payload)
+            ->assertOk()
+            ->assertJsonPath('message', 'Refund status updated.');
+        $this->travelTo(now()->addMinutes(11));
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), $payload)
+            ->assertOk()
+            ->assertJsonPath('message', 'Refund notification acknowledged.');
+
+        $this->assertDatabaseHas('disputes', [
+            'id' => $dispute->id,
+            'xendit_refund_status' => 'SUCCEEDED',
+        ]);
+        $this->assertDatabaseHas('escrow_and_payout_ledgers', [
+            'pre_order_id' => $preOrder->id,
+            'recipient_user_id' => $farmerUser->id,
+            'payout_status' => 'PROCESSING',
+        ]);
+        $this->assertDatabaseHas('escrow_and_payout_ledgers', [
+            'pre_order_id' => $preOrder->id,
+            'recipient_user_id' => $hubUser->id,
+            'payout_status' => 'PROCESSING',
+        ]);
+        Http::assertSentCount(2);
+    }
+
+    public function test_failed_refund_notification_keeps_escrow_held(): void
+    {
+        [$preOrder] = $this->createPaidPreOrder();
+        $preOrder->update(['status' => 'COMPLETED']);
+        $dispute = $preOrder->dispute()->create([
+            'buyer_user_id' => $preOrder->buyerProfile->user_id,
+            'reason_category' => 'DAMAGED_GOODS',
+            'description' => 'Barang rusak.',
+            'evidence_photo_url' => '/storage/dispute-evidence/test.jpg',
+            'status' => 'RESOLVED_REFUND',
+            'refund_amount_buyer' => '100.00',
+            'xendit_refund_id' => 'refund_test_failed',
+            'xendit_refund_status' => 'PENDING',
+            'resolved_at' => now(),
+        ]);
+        config(['services.xendit.webhook_token' => self::CALLBACK_TOKEN]);
+        Http::preventStrayRequests();
+
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), [
+                'event' => 'refund.failed',
+                'data' => [
+                    'refund_id' => 'refund_test_failed',
+                    'reference_id' => $dispute->id,
+                    'status' => 'FAILED',
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Refund status updated.');
+
+        $this->assertDatabaseHas('disputes', [
+            'id' => $dispute->id,
+            'xendit_refund_status' => 'FAILED',
+        ]);
+        $this->assertDatabaseHas('escrow_and_payout_ledgers', [
+            'pre_order_id' => $preOrder->id,
+            'payout_status' => 'HELD_IN_ESCROW',
+        ]);
+        Http::assertNothingSent();
+    }
+
     /** @return array{PreOrder, User, User, User} */
     private function createPreOrder(): array
     {
@@ -189,5 +505,23 @@ class XenditWebhookTest extends TestCase
         ]);
 
         return [$preOrder, $farmerUser, $hubUser, $adminUser];
+    }
+
+    /** @return array{PreOrder, User, User, User} */
+    private function createPaidPreOrder(): array
+    {
+        $records = $this->createPreOrder();
+        [$preOrder] = $records;
+        config(['services.xendit.webhook_token' => self::CALLBACK_TOKEN]);
+
+        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
+            ->postJson(route('webhooks.xendit'), [
+                'external_id' => $preOrder->order_code,
+                'status' => 'PAID',
+                'payment_id' => 'pay_'.$preOrder->id,
+            ])
+            ->assertOk();
+
+        return $records;
     }
 }

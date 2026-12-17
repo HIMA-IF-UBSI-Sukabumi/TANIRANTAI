@@ -93,6 +93,7 @@ class DisputeControllerTest extends TestCase
         $dispute = $this->createDispute($order, $buyer, 'PENDING_REVIEW');
         $this->addDeliveredOrders($order, 18);
         $admin = User::factory()->create(['role' => 'admin']);
+        config(['services.xendit.webhook_token' => 'xnd_webhook_test_token']);
         Http::preventStrayRequests();
         Http::fake([
             'api.xendit.co/refunds' => Http::response(['id' => 'refund_dispute_001']),
@@ -106,18 +107,57 @@ class DisputeControllerTest extends TestCase
             'refund_amount_buyer' => '110.00',
             'admin_notes' => 'Refund parsial disetujui.',
         ])->assertRedirect()
-            ->assertSessionHas('success', 'Sengketa selesai: refund buyer berhasil diproses dan sisa escrow dicairkan.');
+            ->assertSessionHas('success', 'Permintaan refund diajukan ke Xendit. Sisa escrow akan dicairkan setelah refund berhasil.');
 
         $this->assertDatabaseHas('disputes', [
             'id' => $dispute->id,
             'status' => 'RESOLVED_REFUND',
             'refund_amount_buyer' => '110.00',
             'xendit_refund_id' => 'refund_dispute_001',
+            'xendit_refund_status' => 'PENDING',
             'admin_notes' => 'Refund parsial disetujui.',
         ]);
         $this->assertDatabaseHas('pre_orders', [
             'id' => $order->id,
             'status' => 'COMPLETED',
+        ]);
+        $this->assertDatabaseHas('escrow_and_payout_ledgers', [
+            'pre_order_id' => $order->id,
+            'recipient_type' => 'FARMER',
+            'amount' => '1900.00',
+            'payout_status' => 'HELD_IN_ESCROW',
+        ]);
+        $this->assertDatabaseHas('escrow_and_payout_ledgers', [
+            'pre_order_id' => $order->id,
+            'recipient_type' => 'GAPOKTAN',
+            'amount' => '190.00',
+            'payout_status' => 'HELD_IN_ESCROW',
+        ]);
+        $this->assertDatabaseHas('gapoktan_hubs', [
+            'id' => $hub->id,
+            'dispute_rate' => '5.26',
+            'is_verified' => false,
+        ]);
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.xendit.co/refunds'
+            && $request['payment_id'] === 'pay_dispute_order'
+            && $request['amount'] === 110
+            && Str::isUuid($request->header('Idempotency-key')[0] ?? ''));
+
+        $this->withHeader('x-callback-token', 'xnd_webhook_test_token')
+            ->postJson(route('webhooks.xendit'), [
+                'event' => 'refund.succeeded',
+                'data' => [
+                    'id' => 'refund_dispute_001',
+                    'status' => 'SUCCEEDED',
+                ],
+            ])->assertOk()
+            ->assertJsonPath('message', 'Refund status updated.');
+
+        $this->assertDatabaseHas('disputes', [
+            'id' => $dispute->id,
+            'xendit_refund_status' => 'SUCCEEDED',
         ]);
         $this->assertDatabaseHas('escrow_and_payout_ledgers', [
             'pre_order_id' => $order->id,
@@ -131,21 +171,6 @@ class DisputeControllerTest extends TestCase
             'amount' => '190.00',
             'payout_status' => 'PROCESSING',
         ]);
-        $this->assertDatabaseHas('gapoktan_hubs', [
-            'id' => $hub->id,
-            'dispute_rate' => '5.26',
-            'is_verified' => false,
-        ]);
-
-        Http::assertSentCount(3);
-        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.xendit.co/refunds'
-            && $request['payment_id'] === 'pay_dispute_order'
-            && $request['amount'] === 110
-            && Str::isUuid($request->header('Idempotency-key')[0] ?? ''));
-        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.xendit.co/disbursements'
-            && $request['amount'] === 1900);
-        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.xendit.co/disbursements'
-            && $request['amount'] === 190);
 
         $this->actingAs($admin)->post(route('admin.disputes.resolve', $dispute), [
             'decision' => 'RESOLVED_REFUND',
@@ -179,6 +204,7 @@ class DisputeControllerTest extends TestCase
             'dispute_rate' => '5.00',
             'is_verified' => true,
         ]);
+        Http::assertSentCount(1);
     }
 
     public function test_admin_rejection_disburses_full_escrow_without_refund(): void

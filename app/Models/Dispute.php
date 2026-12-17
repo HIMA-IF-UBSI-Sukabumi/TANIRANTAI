@@ -20,6 +20,7 @@ class Dispute extends Model
         'status',
         'refund_amount_buyer',
         'xendit_refund_id',
+        'xendit_refund_status',
         'admin_notes',
         'resolved_at',
     ];

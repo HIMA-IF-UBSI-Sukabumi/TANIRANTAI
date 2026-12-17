@@ -190,15 +190,20 @@ class DisputeController extends Controller
                 $dispute->getKey(),
             );
 
-            $dispute->update(['xendit_refund_id' => $refundId]);
+            $dispute->update([
+                'xendit_refund_id' => $refundId,
+                'xendit_refund_status' => 'PENDING',
+            ]);
         }
 
-        $xenditService->disburseToFarmerAndHub($dispute->preOrder);
+        if ($dispute->status === 'RESOLVED_REJECTED') {
+            $xenditService->disburseToFarmerAndHub($dispute->preOrder);
+        }
 
         return back()->with(
             'success',
             $dispute->status === 'RESOLVED_REFUND'
-                ? 'Sengketa selesai: refund buyer berhasil diproses dan sisa escrow dicairkan.'
+                ? 'Permintaan refund diajukan ke Xendit. Sisa escrow akan dicairkan setelah refund berhasil.'
                 : 'Sengketa selesai: komplain ditolak dan escrow dicairkan penuh.',
         );
     }
