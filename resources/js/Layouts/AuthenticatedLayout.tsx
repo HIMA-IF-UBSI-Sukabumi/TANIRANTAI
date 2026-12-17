@@ -78,7 +78,7 @@ export default function AuthenticatedLayout({
                 <Link href="/" className="flex items-center gap-2.5">
                     <img
                         src="/Logo-Tani-Rantai.jpeg"
-                        alt="TaniRantai"
+                        alt="TANIRANTAI"
                         className="h-8 w-8 shrink-0 rounded-md object-contain"
                     />
                     <span className="text-base font-semibold tracking-tight text-gray-900">
@@ -164,8 +164,8 @@ export default function AuthenticatedLayout({
                         </button>
                         <img
                             src="/Logo-Tani-Rantai.jpeg"
-                            alt="TaniRantai"
-                            className="h-7 w-7 shrink-0 rounded object-contain md:hidden"
+                            alt="TANIRANTAI"
+                            className="h-7 w-7 shrink-0 rounded-md object-contain md:hidden"
                         />
                         <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-gray-900">
                             {title || 'Dashboard'}

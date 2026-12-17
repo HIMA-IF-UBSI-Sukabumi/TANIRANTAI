@@ -24,7 +24,7 @@ export default function GuestLayout({
                     <Link href="/" className="flex items-center gap-2.5">
                         <img
                             src="/Logo-Tani-Rantai.jpeg"
-                            alt="TaniRantai"
+                            alt="TANIRANTAI"
                             className="h-8 w-8 shrink-0 rounded-md object-contain"
                         />
                         <span className="font-semibold text-base tracking-tight text-gray-900">
@@ -89,8 +89,8 @@ export default function GuestLayout({
                             <Link href="/" className="inline-flex items-center gap-2">
                                 <img
                                     src="/Logo-Tani-Rantai.jpeg"
-                                    alt="TaniRantai"
-                                    className="h-6 w-6 shrink-0 rounded object-contain"
+                                    alt="TANIRANTAI"
+                                    className="h-6 w-6 shrink-0 rounded-md object-contain"
                                 />
                                 <span className="text-sm font-semibold tracking-tight text-gray-900">
                                     TaniRantai
@@ -130,7 +130,11 @@ export default function GuestLayout({
             <footer className="w-full border-t border-[#E5E7EB] bg-white py-5">
                 <div className="max-w-[1080px] mx-auto px-4 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
                     <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-[#15803D]" />
+                        <img
+                            src="/Logo-Tani-Rantai.jpeg"
+                            alt="TANIRANTAI"
+                            className="h-6 w-6 shrink-0 rounded-md object-contain"
+                        />
                         <span className="font-semibold text-gray-900">TaniRantai</span>
                         <span>•</span>
                         <span>Platform Pre-Order Pertanian B2B</span>

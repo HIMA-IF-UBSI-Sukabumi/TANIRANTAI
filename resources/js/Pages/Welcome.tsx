@@ -96,7 +96,7 @@ export default function Welcome({ listings }: WelcomeProps) {
                         <a href="#beranda" className="flex items-center gap-2.5">
                             <img
                                 src="/Logo-Tani-Rantai.jpeg"
-                                alt="TaniRantai"
+                                alt="TANIRANTAI"
                                 className="h-8 w-8 shrink-0 rounded-md object-contain"
                             />
                             <span className="font-semibold text-base tracking-tight text-gray-900">
@@ -494,8 +494,8 @@ export default function Welcome({ listings }: WelcomeProps) {
                         <div className="flex items-center gap-2">
                             <img
                                 src="/Logo-Tani-Rantai.jpeg"
-                                alt=""
-                                className="h-6 w-6 shrink-0 rounded object-contain"
+                                alt="TANIRANTAI"
+                                className="h-6 w-6 shrink-0 rounded-md object-contain"
                             />
                             <span className="font-semibold text-gray-900">
                                 TaniRantai
