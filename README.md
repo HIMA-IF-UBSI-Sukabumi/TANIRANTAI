@@ -13,7 +13,7 @@ Platform **B2B pre-order hasil pertanian** yang menghubungkan petani, Gapoktan (
 
 ## URL Demo
 
-**URL Demo:** _(isi URL deployment di sini)_
+**URL Demo:** _https://tanirantai.himaifubsismi.or.id/_
 
 ## Akun Demo
 
