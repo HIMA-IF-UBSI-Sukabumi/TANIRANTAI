@@ -145,7 +145,7 @@ export default function AuthenticatedLayout({
             {/* Main Content */}
             <div className="flex-1 md:pl-[220px] flex flex-col min-w-0">
                 <header className="h-16 bg-white border-b border-[#E5E7EB] px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                         <button
                             type="button"
                             onClick={() => setMobileOpen(!mobileOpen)}
@@ -158,12 +158,12 @@ export default function AuthenticatedLayout({
                                 <Menu className="w-5 h-5" />
                             )}
                         </button>
-                        <h1 className="text-base font-semibold text-gray-900 truncate">
+                        <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-gray-900">
                             {title || 'Dashboard'}
                         </h1>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex shrink-0 items-center gap-3">
                         {user && (
                             <span className="hidden sm:inline-flex items-center rounded-md bg-[#F0FDF4] border border-[#DCFCE7] px-2.5 py-1 text-xs font-medium text-[#15803D]">
                                 {ROLE_LABELS[user.role]}
@@ -173,10 +173,11 @@ export default function AuthenticatedLayout({
                             href="/logout"
                             method="post"
                             as="button"
+                            aria-label="Keluar"
                             className="inline-flex items-center gap-1.5 rounded-md border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
                         >
                             <LogOut className="w-3.5 h-3.5" />
-                            Keluar
+                            <span className="hidden sm:inline">Keluar</span>
                         </Link>
                     </div>
                 </header>

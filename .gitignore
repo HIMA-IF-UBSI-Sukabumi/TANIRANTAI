@@ -33,3 +33,6 @@ playwright-report/
 test-results/
 screenshots/
 coverage/
+.playwright-mcp/
+/failure-*.png
+/initial-landing.yml

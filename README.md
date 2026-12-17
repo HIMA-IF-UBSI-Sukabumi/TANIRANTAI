@@ -30,6 +30,7 @@ Akun tambahan: `hub2`/`hub3`, `petani2`/`petani3`, `buyer2`/`buyer3` (pola email
 
 - Pembayaran menggunakan **Xendit mode Sandbox** (belum production). Isi `XENDIT_SECRET_KEY` dan `XENDIT_WEBHOOK_TOKEN` pada `.env` untuk uji checkout/webhook/pencairan/refund end-to-end.
 - Data seeded mencakup berbagai status order untuk demo: `PENDING_PAYMENT`, `PRE_ORDERED`, `HARVESTED`, `QC_VERIFIED`, `IN_TRANSIT`, `DELIVERED`, `DISPUTED`, `COMPLETED`, `CANCELLED`.
+- Data deployment demo yang diuji menampilkan **10 Batch Aktif** di katalog buyer (contoh: Wortel, Wortel Brastagi, Tomat, Buncis Kenya) dengan contoh kode order `TR-20261202-0008` dan `TR-20261202-0009`. Angka katalog mengikuti data deployment, bukan jumlah seeder lokal.
 - Seluruh 20 halaman Inertia terhubung ke route dan data nyata (bukan placeholder).
 
 ## Quick Start

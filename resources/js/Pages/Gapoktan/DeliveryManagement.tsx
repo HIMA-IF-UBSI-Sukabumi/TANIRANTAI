@@ -156,9 +156,9 @@ export default function DeliveryManagement({
                                                 <div className="text-sm font-medium text-gray-900">
                                                     {item.buyer_business_name}
                                                 </div>
-                                                <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
+                                                <div className="flex min-w-0 items-center gap-1 text-xs text-gray-500 mt-0.5">
                                                     <MapPin className="w-3 h-3 shrink-0" />
-                                                    <span className="truncate max-w-xs">
+                                                    <span className="min-w-0 flex-1 truncate">
                                                         {item.outlet_address}
                                                     </span>
                                                 </div>

@@ -26,6 +26,8 @@ class RegisterController extends Controller
             'phone_number' => ['nullable', 'string', 'max:30'],
             'role' => ['required', 'in:buyer,farmer,gapoktan_admin'],
             'password' => ['required', 'confirmed', Password::defaults()],
+        ], [
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
         $user = User::create([
