@@ -133,9 +133,9 @@ class DisputeController extends Controller
 
             if ($validated['decision'] === 'RESOLVED_REFUND') {
                 abort_unless(
-                    is_string($order->xendit_payment_id) && $order->xendit_payment_id !== '',
+                    is_string($order->xendit_invoice_id) && $order->xendit_invoice_id !== '',
                     409,
-                    'ID pembayaran Xendit tidak tersedia untuk refund ke metode pembayaran asal.',
+                    'ID invoice Xendit tidak tersedia untuk refund ke metode pembayaran asal.',
                 );
 
                 $farmerLedger = $ledgers->firstWhere('recipient_type', 'FARMER');

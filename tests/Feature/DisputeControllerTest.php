@@ -141,7 +141,7 @@ class DisputeControllerTest extends TestCase
 
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.xendit.co/refunds'
-            && $request['payment_id'] === 'pay_dispute_order'
+            && $request['invoice_id'] === 'inv_dispute_order'
             && $request['amount'] === 110
             && Str::isUuid($request->header('Idempotency-key')[0] ?? ''));
 
@@ -269,7 +269,7 @@ class DisputeControllerTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_refund_resolution_requires_the_original_xendit_payment_id(): void
+    public function test_refund_resolution_requires_the_original_xendit_invoice_id(): void
     {
         [$buyer, $order] = $this->createOrder('DISPUTED', now()->subHour());
         $dispute = $this->createDispute($order, $buyer, 'PENDING_REVIEW');
@@ -349,7 +349,7 @@ class DisputeControllerTest extends TestCase
     }
 
     /** @return array{User, PreOrder, GapoktanHub, HarvestListing} */
-    private function createOrder(string $status, ?Carbon $deliveredAt = null, bool $withPaymentId = false): array
+    private function createOrder(string $status, ?Carbon $deliveredAt = null, bool $withInvoiceId = false): array
     {
         $buyer = User::factory()->create(['role' => 'buyer']);
         $farmerUser = User::factory()->create(['role' => 'farmer']);
@@ -408,7 +408,7 @@ class DisputeControllerTest extends TestCase
             'total_platform_fee' => '100.00',
             'grand_total' => '2300.00',
             'status' => $status,
-            'xendit_payment_id' => $withPaymentId ? 'pay_dispute_order' : null,
+            'xendit_invoice_id' => $withInvoiceId ? 'inv_dispute_order' : null,
             'delivered_at' => $deliveredAt ?? now()->subHour(),
         ]);
         EscrowAndPayoutLedger::query()->create([

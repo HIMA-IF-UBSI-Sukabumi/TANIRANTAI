@@ -148,8 +148,8 @@ class XenditService
             throw new RuntimeException('Xendit secret key is not configured.');
         }
 
-        if (! is_string($order->xendit_payment_id) || $order->xendit_payment_id === '') {
-            throw new RuntimeException("Order {$order->id} does not have a Xendit payment ID for an original-payment refund.");
+        if (! is_string($order->xendit_invoice_id) || $order->xendit_invoice_id === '') {
+            throw new RuntimeException("Order {$order->id} does not have a Xendit invoice ID for an original-payment refund.");
         }
 
         $response = Http::withBasicAuth($apiKey, '')
@@ -158,7 +158,7 @@ class XenditService
             ->connectTimeout(3)
             ->timeout(10)
             ->post('https://api.xendit.co/refunds', [
-                'payment_id' => $order->xendit_payment_id,
+                'invoice_id' => $order->xendit_invoice_id,
                 'amount' => (int) round((float) $amount),
                 'reason' => 'REQUESTED_BY_CUSTOMER',
             ])
