@@ -204,6 +204,9 @@ export default function PayoutAccount({
                                             className="w-full h-10 px-3 pr-10 bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg text-sm text-gray-700 cursor-not-allowed"
                                         />
                                         <Lock className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2" />
+                                        <p className="mt-1 text-xs text-gray-500">
+                                            {farmerProfile.hub_address}
+                                        </p>
                                     </div>
                                 ) : (
                                     <select
@@ -220,7 +223,7 @@ export default function PayoutAccount({
                                     >
                                         {hubs.map((hub) => (
                                             <option key={hub.id} value={hub.id}>
-                                                {hub.hub_name}
+                                                {hub.hub_name} — {hub.address_text}
                                             </option>
                                         ))}
                                     </select>

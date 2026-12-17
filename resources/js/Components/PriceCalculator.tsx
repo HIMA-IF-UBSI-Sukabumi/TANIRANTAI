@@ -189,6 +189,10 @@ export default function PriceCalculator({
                 </div>
             )}
 
+            <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Harga kontrak berlaku untuk berat Grade A. Berat Grade B dan Reject dicatat untuk dokumentasi kualitas hub.
+            </p>
+
             <div className="bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg p-4 space-y-2.5">
                 <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                     <span>Simulasi Split-Pricing</span>

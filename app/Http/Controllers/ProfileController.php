@@ -75,4 +75,21 @@ class ProfileController extends Controller
 
         return back()->with('success', 'Profil hub berhasil disimpan.');
     }
+
+    public function showGapoktan(Request $request): Response
+    {
+        $hub = $request->user()->gapoktanHub;
+
+        return Inertia::render('Gapoktan/HubProfile', [
+            'hub' => $hub ? [
+                'hub_name' => $hub->hub_name,
+                'leader_name' => $hub->leader_name,
+                'address_text' => $hub->address_text,
+                'bank_code' => $hub->bank_code,
+                'bank_account_number' => $hub->bank_account_number,
+                'bank_account_holder' => $hub->bank_account_holder,
+                'is_verified' => (bool) $hub->is_verified,
+            ] : null,
+        ]);
+    }
 }

@@ -108,7 +108,7 @@ class BuyerPortalController extends Controller
             ? PreOrder::query()
                 ->where('buyer_profile_id', $buyer->id)
                 ->where('status', 'COMPLETED')
-                ->with(['harvestListing.gapoktanHub'])
+                ->with(['harvestListing.gapoktanHub', 'dispute'])
                 ->latest('completed_at')
                 ->get()
                 ->map(fn (PreOrder $order) => [
@@ -124,6 +124,11 @@ class BuyerPortalController extends Controller
                     'total_platform_fee' => (float) $order->total_platform_fee,
                     'grand_total' => (float) $order->grand_total,
                     'completed_at' => ($order->completed_at ?? $order->updated_at)->toIso8601String(),
+                    'dispute' => $order->dispute ? [
+                        'status' => $order->dispute->status,
+                        'refund_amount_buyer' => (float) $order->dispute->refund_amount_buyer,
+                        'admin_notes' => $order->dispute->admin_notes,
+                    ] : null,
                 ])
                 ->values()
             : collect();

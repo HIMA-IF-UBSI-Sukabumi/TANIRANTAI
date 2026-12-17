@@ -1,0 +1,138 @@
+import { Head, Link } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
+import StatusBadge from '@/Components/StatusBadge';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { PayoutStatus } from '@/types';
+
+interface FarmerPayoutItem {
+    id: string;
+    order_code: string;
+    amount: number;
+    payout_status: PayoutStatus;
+    date: string | null;
+}
+
+interface PayoutPaginator {
+    data: FarmerPayoutItem[];
+    current_page: number;
+    last_page: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+    total: number;
+}
+
+interface PayoutHistoryProps {
+    payouts: PayoutPaginator;
+}
+
+function formatRupiah(amount: number): string {
+    return `Rp ${new Intl.NumberFormat('id-ID').format(Math.round(amount))}`;
+}
+
+function formatDate(dateString: string): string {
+    return new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    }).format(new Date(dateString));
+}
+
+export default function PayoutHistory({ payouts }: PayoutHistoryProps) {
+    return (
+        <AuthenticatedLayout title="Riwayat Payout / Pencairan Dana">
+            <Head title="Riwayat Payout" />
+
+            <div className="mx-auto max-w-[1080px] space-y-5">
+                <Link
+                    href="/farmer/dashboard"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-gray-900"
+                >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Kembali ke Dashboard
+                </Link>
+
+                <section className="overflow-hidden rounded-lg border border-[#E5E7EB] bg-white">
+                    <div className="border-b border-[#E5E7EB] px-5 py-4">
+                        <h2 className="text-base font-semibold text-gray-900">
+                            Riwayat Payout / Pencairan Dana
+                        </h2>
+                        <p className="mt-1 text-xs text-gray-500">
+                            {payouts.total} catatan payout
+                        </p>
+                    </div>
+
+                    {payouts.data.length === 0 ? (
+                        <p className="px-5 py-10 text-center text-sm text-gray-500">
+                            Belum ada riwayat pencairan dana.
+                        </p>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left">
+                                <thead className="bg-[#F9FAFB] text-xs text-gray-500">
+                                    <tr>
+                                        <th className="px-5 py-3 font-medium">Kode Order</th>
+                                        <th className="px-5 py-3 font-medium">Nominal</th>
+                                        <th className="px-5 py-3 font-medium">Status</th>
+                                        <th className="px-5 py-3 font-medium">Tanggal</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#E5E7EB]">
+                                    {payouts.data.map((payout) => (
+                                        <tr key={payout.id}>
+                                            <td className="px-5 py-3 font-mono text-sm text-gray-900">
+                                                {payout.order_code}
+                                            </td>
+                                            <td className="px-5 py-3 text-sm font-semibold text-gray-900 tabular-nums">
+                                                {formatRupiah(payout.amount)}
+                                            </td>
+                                            <td className="px-5 py-3">
+                                                <StatusBadge
+                                                    status={payout.payout_status}
+                                                    variant="payout"
+                                                />
+                                            </td>
+                                            <td className="px-5 py-3 text-sm text-gray-600">
+                                                {payout.date ? formatDate(payout.date) : '—'}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    {payouts.last_page > 1 && (
+                        <nav
+                            aria-label="Navigasi halaman payout"
+                            className="flex items-center justify-between border-t border-[#E5E7EB] px-5 py-3"
+                        >
+                            {payouts.prev_page_url ? (
+                                <Link
+                                    href={payouts.prev_page_url}
+                                    className="text-sm font-medium text-[#15803D] hover:underline"
+                                >
+                                    Sebelumnya
+                                </Link>
+                            ) : (
+                                <span className="text-sm text-gray-400">Sebelumnya</span>
+                            )}
+                            <span className="text-xs text-gray-500">
+                                Halaman {payouts.current_page} dari {payouts.last_page}
+                            </span>
+                            {payouts.next_page_url ? (
+                                <Link
+                                    href={payouts.next_page_url}
+                                    className="text-sm font-medium text-[#15803D] hover:underline"
+                                >
+                                    Berikutnya
+                                </Link>
+                            ) : (
+                                <span className="text-sm text-gray-400">Berikutnya</span>
+                            )}
+                        </nav>
+                    )}
+                </section>
+            </div>
+        </AuthenticatedLayout>
+    );
+}

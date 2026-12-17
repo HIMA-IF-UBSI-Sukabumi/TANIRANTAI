@@ -138,6 +138,14 @@ class GapoktanPortalController extends Controller
                 'outlet_address' => $order->buyerProfile?->outlet_address ?? '-',
                 'pic_name' => $order->buyerProfile?->pic_name ?? '-',
                 'status' => $order->status,
+                'delivery_proof' => $order->deliveryProof ? [
+                    'courier_name' => $order->deliveryProof->courier_name,
+                    'recipient_name' => $order->deliveryProof->recipient_name,
+                    'pod_photo_url' => $order->deliveryProof->pod_photo_url,
+                    'latitude' => (string) $order->deliveryProof->latitude,
+                    'longitude' => (string) $order->deliveryProof->longitude,
+                    'received_at' => $order->deliveryProof->received_at->toIso8601String(),
+                ] : null,
             ],
         ]);
     }

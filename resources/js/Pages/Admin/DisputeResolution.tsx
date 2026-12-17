@@ -143,10 +143,10 @@ export default function DisputeResolution({
                 );
                 return;
             }
-            if (refund >= activeDispute.max_refundable_amount) {
+            if (refund > activeDispute.max_refundable_amount) {
                 setError(
                     'refund_amount_buyer',
-                    'Nominal refund harus lebih kecil dari total escrow Petani dan Hub.'
+                    'Nominal refund tidak boleh melebihi total escrow Petani dan Hub.'
                 );
                 return;
             }

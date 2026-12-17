@@ -17,6 +17,11 @@ export interface CompletedOrderHistoryItem {
     total_platform_fee: number;
     grand_total: number;
     completed_at: string;
+    dispute: {
+        status: 'RESOLVED_REFUND' | 'RESOLVED_REJECTED';
+        refund_amount_buyer: number;
+        admin_notes: string | null;
+    } | null;
 }
 
 interface OrderHistoryProps {
@@ -176,10 +181,25 @@ export default function OrderHistory({ orders }: OrderHistoryProps) {
                                                 {formatRupiah(item.grand_total)}
                                             </td>
                                             <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                                                <StatusBadge
-                                                    status="COMPLETED"
-                                                    variant="order"
-                                                />
+                                                {item.dispute ? (
+                                                    <div className="space-y-1">
+                                                        <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800">
+                                                            {item.dispute.status === 'RESOLVED_REFUND'
+                                                                ? 'Sengketa: Refund'
+                                                                : 'Sengketa: Ditolak'}
+                                                        </span>
+                                                        {item.dispute.status === 'RESOLVED_REFUND' && (
+                                                            <span className="block text-[11px] text-gray-600">
+                                                                {formatRupiah(item.dispute.refund_amount_buyer)}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <StatusBadge
+                                                        status="COMPLETED"
+                                                        variant="order"
+                                                    />
+                                                )}
                                             </td>
                                             <td className="py-3.5 px-5 text-right whitespace-nowrap">
                                                 <button
@@ -259,6 +279,21 @@ export default function OrderHistory({ orders }: OrderHistoryProps) {
                                     )}
                                 </span>
                             </div>
+
+                            {selectedInvoice.dispute && (
+                                <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                                    <p className="font-semibold">
+                                        {selectedInvoice.dispute.status === 'RESOLVED_REFUND'
+                                            ? `Sengketa diselesaikan dengan refund ${formatRupiah(selectedInvoice.dispute.refund_amount_buyer)}`
+                                            : 'Sengketa diselesaikan; refund ditolak.'}
+                                    </p>
+                                    {selectedInvoice.dispute.admin_notes && (
+                                        <p className="mt-1 leading-relaxed">
+                                            Catatan admin: {selectedInvoice.dispute.admin_notes}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
 
                             <div className="h-px bg-[#E5E7EB] my-2" />
 

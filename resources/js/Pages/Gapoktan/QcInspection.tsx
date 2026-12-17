@@ -159,6 +159,9 @@ export default function QcInspection({
                                 Input berat kotor saat bongkar muat dan hasil
                                 pemilahan Grade A, Grade B, serta Reject.
                             </p>
+                            <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                Harga kontrak berlaku untuk berat Grade A. Berat Grade B dan Reject tetap dicatat untuk dokumentasi kualitas hub.
+                            </p>
 
                             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 {/* Gross Weight */}

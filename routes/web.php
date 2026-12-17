@@ -79,6 +79,7 @@ Route::middleware(['auth', 'role:buyer'])->prefix('buyer')->name('buyer.')->grou
 // Farmer Routes
 Route::middleware(['auth', 'role:farmer'])->prefix('farmer')->name('farmer.')->group(function () {
     Route::get('/dashboard', [FarmerPortalController::class, 'dashboard'])->name('dashboard');
+    Route::get('/payouts', [FarmerPortalController::class, 'payouts'])->name('payouts');
     Route::get('/listings/create', [FarmerPortalController::class, 'createListing'])->name('listings.create');
     Route::post('/listings', [FarmerPortalController::class, 'storeListing'])->name('listings.store');
     Route::put('/listings/{listing}', [FarmerPortalController::class, 'updateListing'])->name('listings.update');
@@ -97,6 +98,7 @@ Route::middleware(['auth', 'role:gapoktan_admin'])->prefix('gapoktan')->name('ga
     Route::get('/deliveries', [GapoktanPortalController::class, 'deliveries'])->name('deliveries');
     Route::get('/deliveries/{order}', [GapoktanPortalController::class, 'deliveryDetail'])->name('deliveries.show');
     Route::get('/commission-report', [GapoktanPortalController::class, 'commissionReport'])->name('commission-report');
+    Route::get('/profile', [ProfileController::class, 'showGapoktan'])->name('profile');
     Route::post('/orders/{order}/qc', [HubQcController::class, 'qc'])->name('orders.qc');
     Route::post('/orders/{order}/in-transit', [DeliveryProofController::class, 'inTransit'])->name('orders.in-transit');
     Route::post('/orders/{order}/deliver', [DeliveryProofController::class, 'deliver'])->name('orders.deliver');

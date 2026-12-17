@@ -18,6 +18,14 @@ interface ListingItem {
     status: HarvestListingStatus;
 }
 
+interface PayoutHistoryItem {
+    id: string;
+    order_code: string;
+    amount: number;
+    payout_status: string;
+    date: string | null;
+}
+
 interface DashboardProps {
     stats: {
         escrow_held_total: number;
@@ -31,6 +39,7 @@ interface DashboardProps {
     } | null;
     hubName: string | null;
     listings: ListingItem[];
+    payoutHistory: PayoutHistoryItem[];
 }
 
 const LISTING_STATUS_BADGE: Record<
@@ -79,6 +88,7 @@ export default function Dashboard({
     bankSummary,
     hubName,
     listings,
+    payoutHistory,
 }: DashboardProps) {
     const [editingListing, setEditingListing] = useState<ListingItem | null>(
         null
@@ -340,6 +350,58 @@ export default function Dashboard({
                     )}
                 </div>
             </div>
+
+            <section className="max-w-[1080px] mx-auto bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#E5E7EB]">
+                    <h2 className="text-base font-semibold text-gray-900">
+                        Riwayat Payout / Pencairan Dana
+                    </h2>
+                </div>
+                {payoutHistory.length === 0 ? (
+                    <p className="px-5 py-8 text-center text-sm text-gray-500">
+                        Belum ada riwayat pencairan dana.
+                    </p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-[#F9FAFB] text-xs text-gray-500">
+                                <tr>
+                                    <th className="px-5 py-3 font-medium">Kode Order</th>
+                                    <th className="px-5 py-3 font-medium">Nominal</th>
+                                    <th className="px-5 py-3 font-medium">Status</th>
+                                    <th className="px-5 py-3 font-medium">Tanggal</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#E5E7EB]">
+                                {payoutHistory.map((payout) => (
+                                    <tr key={payout.id}>
+                                        <td className="px-5 py-3 text-sm font-mono text-gray-900">
+                                            {payout.order_code}
+                                        </td>
+                                        <td className="px-5 py-3 text-sm font-semibold text-gray-900 tabular-nums">
+                                            {formatRupiah(payout.amount)}
+                                        </td>
+                                        <td className="px-5 py-3 text-sm text-gray-700">
+                                            {payout.payout_status.replaceAll('_', ' ')}
+                                        </td>
+                                        <td className="px-5 py-3 text-sm text-gray-600">
+                                            {payout.date ? formatDateId(payout.date) : '—'}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+                <div className="border-t border-[#E5E7EB] px-5 py-3 text-right">
+                    <Link
+                        href="/farmer/payouts"
+                        className="text-sm font-medium text-[#15803D] hover:underline"
+                    >
+                        Lihat semua riwayat payout
+                    </Link>
+                </div>
+            </section>
 
             {/* Edit Listing Modal */}
             {editingListing && (

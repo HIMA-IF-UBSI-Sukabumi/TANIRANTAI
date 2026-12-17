@@ -22,6 +22,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     ],
     farmer: [
         { label: 'Ringkasan Kebun', href: '/farmer/dashboard' },
+        { label: 'Riwayat Payout', href: '/farmer/payouts' },
         { label: 'Buat Listing Panen', href: '/farmer/listings/create' },
         { label: 'Pesanan Masuk', href: '/farmer/orders' },
         { label: 'Rekening Pencairan', href: '/farmer/payout-account' },
@@ -31,6 +32,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
         { label: 'Inspeksi QC', href: '/gapoktan/qc-inspection' },
         { label: 'Manajemen Pengiriman', href: '/gapoktan/deliveries' },
         { label: 'Laporan Komisi', href: '/gapoktan/commission-report' },
+        { label: 'Profil Hub', href: '/gapoktan/profile' },
     ],
 };
 
@@ -74,9 +76,11 @@ export default function AuthenticatedLayout({
         <div className="flex h-full flex-col bg-white border-r border-[#E5E7EB]">
             <div className="h-16 flex items-center px-5 border-b border-[#E5E7EB]">
                 <Link href="/" className="flex items-center gap-2.5">
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded bg-[#15803D] text-white font-bold text-xs">
-                        TR
-                    </span>
+                    <img
+                        src="/Logo-Tani-Rantai.jpeg"
+                        alt="TaniRantai"
+                        className="h-8 w-8 shrink-0 rounded-md object-contain"
+                    />
                     <span className="text-base font-semibold tracking-tight text-gray-900">
                         TaniRantai
                     </span>
@@ -158,6 +162,11 @@ export default function AuthenticatedLayout({
                                 <Menu className="w-5 h-5" />
                             )}
                         </button>
+                        <img
+                            src="/Logo-Tani-Rantai.jpeg"
+                            alt="TaniRantai"
+                            className="h-7 w-7 shrink-0 rounded object-contain md:hidden"
+                        />
                         <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-gray-900">
                             {title || 'Dashboard'}
                         </h1>
@@ -191,6 +200,11 @@ export default function AuthenticatedLayout({
                     {flash?.error && (
                         <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                             {flash.error}
+                        </div>
+                    )}
+                    {flash?.warning && (
+                        <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                            {flash.warning}
                         </div>
                     )}
                     {validationErrorMessages.length > 0 && (

@@ -94,9 +94,11 @@ export default function Welcome({ listings }: WelcomeProps) {
                 <header className="h-16 bg-white border-b border-[#E5E7EB] sticky top-0 z-50">
                     <div className="max-w-[1080px] h-full mx-auto px-4 md:px-8 flex items-center justify-between gap-4">
                         <a href="#beranda" className="flex items-center gap-2.5">
-                            <span className="inline-flex h-7 w-7 items-center justify-center rounded bg-[#15803D] text-white font-bold text-xs">
-                                TR
-                            </span>
+                            <img
+                                src="/Logo-Tani-Rantai.jpeg"
+                                alt="TaniRantai"
+                                className="h-8 w-8 shrink-0 rounded-md object-contain"
+                            />
                             <span className="font-semibold text-base tracking-tight text-gray-900">
                                 TaniRantai
                             </span>
@@ -490,7 +492,11 @@ export default function Welcome({ listings }: WelcomeProps) {
                 <footer className="w-full border-t border-[#E5E7EB] bg-white py-6">
                     <div className="max-w-[1080px] mx-auto px-4 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
                         <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-[#15803D]" />
+                            <img
+                                src="/Logo-Tani-Rantai.jpeg"
+                                alt=""
+                                className="h-6 w-6 shrink-0 rounded object-contain"
+                            />
                             <span className="font-semibold text-gray-900">
                                 TaniRantai
                             </span>

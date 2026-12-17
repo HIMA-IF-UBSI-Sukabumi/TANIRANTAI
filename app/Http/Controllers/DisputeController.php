@@ -145,9 +145,9 @@ class DisputeController extends Controller
                 $availableAmountCents = $farmerAmountCents + $hubAmountCents;
                 $refundAmountCents = (int) round((float) $validated['refund_amount_buyer'] * 100);
 
-                if ($refundAmountCents >= $availableAmountCents) {
+                if ($refundAmountCents > $availableAmountCents) {
                     throw ValidationException::withMessages([
-                        'refund_amount_buyer' => 'Nominal refund harus lebih kecil dari total escrow Petani dan Hub.',
+                        'refund_amount_buyer' => 'Nominal refund tidak boleh melebihi total escrow Petani dan Hub.',
                     ]);
                 }
 

@@ -22,9 +22,11 @@ export default function GuestLayout({
             <header className="h-16 bg-white border-b border-[#E5E7EB] sticky top-0 z-50">
                 <div className="max-w-[1080px] h-full mx-auto px-4 md:px-8 flex items-center justify-between">
                     <Link href="/" className="flex items-center gap-2.5">
-                        <span className="inline-flex h-7 w-7 items-center justify-center rounded bg-[#15803D] text-white font-bold text-xs">
-                            TR
-                        </span>
+                        <img
+                            src="/Logo-Tani-Rantai.jpeg"
+                            alt="TaniRantai"
+                            className="h-8 w-8 shrink-0 rounded-md object-contain"
+                        />
                         <span className="font-semibold text-base tracking-tight text-gray-900">
                             TaniRantai
                         </span>
@@ -85,7 +87,11 @@ export default function GuestLayout({
                     <div className="bg-white border border-[#D1D5DB] rounded-xl p-6 sm:p-8 shadow-xs">
                         <div className="flex items-center justify-between gap-2 mb-5">
                             <Link href="/" className="inline-flex items-center gap-2">
-                                <span className="h-2 w-2 rounded-full bg-[#15803D]" />
+                                <img
+                                    src="/Logo-Tani-Rantai.jpeg"
+                                    alt="TaniRantai"
+                                    className="h-6 w-6 shrink-0 rounded object-contain"
+                                />
                                 <span className="text-sm font-semibold tracking-tight text-gray-900">
                                     TaniRantai
                                 </span>

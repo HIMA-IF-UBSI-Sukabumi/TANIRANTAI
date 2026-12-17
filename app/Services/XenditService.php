@@ -74,6 +74,12 @@ class XenditService
                     return null;
                 }
 
+                if ((float) $lockedLedger->amount <= 0) {
+                    $lockedLedger->update(['payout_status' => 'COMPLETED']);
+
+                    return null;
+                }
+
                 if (
                     $lockedLedger->payout_status === 'PROCESSING'
                     && $lockedLedger->updated_at?->greaterThan(now()->subMinutes(10))

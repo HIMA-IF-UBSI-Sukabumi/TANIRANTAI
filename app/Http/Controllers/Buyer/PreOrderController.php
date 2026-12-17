@@ -56,7 +56,13 @@ class PreOrderController extends Controller
             'quantity_kg' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999.99'],
         ]);
 
-        $buyer = BuyerProfile::query()->where('user_id', $request->user()->getKey())->firstOrFail();
+        $buyer = BuyerProfile::query()->where('user_id', $request->user()->getKey())->first();
+
+        if (! $buyer) {
+            return redirect()
+                ->route('buyer.profile')
+                ->with('warning', 'Lengkapi profil bisnis Anda terlebih dahulu sebelum membuat pesanan.');
+        }
 
         $order = DB::transaction(function () use ($buyer, $validated, $request, $xenditService): PreOrder {
             $listing = HarvestListing::query()

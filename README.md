@@ -1,5 +1,9 @@
 # TANIRANTAI
 
+<p align="center">
+  <img src="public/Logo-Tani-Rantai.jpeg" alt="Logo TaniRantai" width="180">
+</p>
+
 Platform **B2B pre-order hasil pertanian** yang menghubungkan petani, Gapoktan (hub), buyer B2B, dan admin dalam satu alur terintegrasi.
 
 ## Ringkasan & Nilai Utama

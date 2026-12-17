@@ -161,6 +161,7 @@ export type PageProps<T extends Record<string, unknown> = Record<string, unknown
     flash?: {
         success?: string | null;
         error?: string | null;
+        warning?: string | null;
     };
     [key: string]: unknown;
 };

@@ -21,6 +21,14 @@ export interface DeliveryOrderDetail {
     outlet_address: string;
     pic_name: string;
     status: PreOrderStatus;
+    delivery_proof: {
+        courier_name: string;
+        recipient_name: string;
+        pod_photo_url: string;
+        latitude: string;
+        longitude: string;
+        received_at: string;
+    } | null;
 }
 
 interface DeliveryDetailProps {
@@ -108,7 +116,9 @@ export default function DeliveryDetail({
         });
     };
 
-    const isDelivered = activeOrder.status === 'DELIVERED';
+    const isDelivered =
+        activeOrder.status === 'DELIVERED' ||
+        activeOrder.status === 'COMPLETED';
     const isInTransit = activeOrder.status === 'IN_TRANSIT';
 
     return (
@@ -233,7 +243,66 @@ export default function DeliveryDetail({
                         </div>
                     </div>
 
-                    {/* POD Form */}
+                    {isDelivered && activeOrder.delivery_proof ? (
+                        <section className="space-y-5 rounded-lg border border-[#E5E7EB] bg-white p-5">
+                            <div>
+                                <h3 className="text-sm font-semibold text-gray-900">
+                                    Bukti Serah Terima (POD)
+                                </h3>
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Bukti pengiriman yang sudah tercatat untuk pesanan ini.
+                                </p>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <p className="text-xs text-gray-500">Kurir / Armada</p>
+                                    <p className="mt-1 text-sm font-medium text-gray-900">
+                                        {activeOrder.delivery_proof.courier_name}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-xs text-gray-500">Nama Penerima</p>
+                                    <p className="mt-1 text-sm font-medium text-gray-900">
+                                        {activeOrder.delivery_proof.recipient_name}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-xs text-gray-500">Koordinat Serah Terima</p>
+                                    <a
+                                        href={`https://www.google.com/maps?q=${activeOrder.delivery_proof.latitude},${activeOrder.delivery_proof.longitude}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="mt-1 inline-block text-sm text-[#15803D] hover:underline"
+                                    >
+                                        {activeOrder.delivery_proof.latitude},{' '}
+                                        {activeOrder.delivery_proof.longitude}
+                                    </a>
+                                </div>
+                                <div>
+                                    <p className="text-xs text-gray-500">Waktu Diterima</p>
+                                    <p className="mt-1 text-sm text-gray-900">
+                                        {new Intl.DateTimeFormat('id-ID', {
+                                            dateStyle: 'medium',
+                                            timeStyle: 'short',
+                                        }).format(
+                                            new Date(activeOrder.delivery_proof.received_at)
+                                        )}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <img
+                                src={activeOrder.delivery_proof.pod_photo_url}
+                                alt={`Foto bukti serah terima pesanan ${activeOrder.order_code}`}
+                                className="max-h-[480px] w-full rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] object-contain"
+                            />
+                        </section>
+                    ) : isDelivered ? (
+                        <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                            Bukti serah terima belum tersedia untuk pesanan ini.
+                        </p>
+                    ) : (
                     <form onSubmit={submitPod} className="space-y-5">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
@@ -398,6 +467,7 @@ export default function DeliveryDetail({
                             </button>
                         </div>
                     </form>
+                    )}
                 </div>
             </div>
         </AuthenticatedLayout>

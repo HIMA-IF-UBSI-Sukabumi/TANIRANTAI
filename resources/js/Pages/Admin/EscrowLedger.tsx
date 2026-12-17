@@ -247,10 +247,17 @@ export default function EscrowLedger({ ledgers }: EscrowLedgerProps) {
                                                 </div>
                                             </td>
                                             <td className="py-3.5 px-4 whitespace-nowrap">
-                                                <span className="font-mono text-[11px] text-gray-700 bg-[#F3F4F6] px-2 py-0.5 rounded border border-[#E5E7EB]">
-                                                    {row.xendit_disbursement_id ??
-                                                        '—'}
-                                                </span>
+                                                {row.amount === 0 &&
+                                                    row.payout_status === 'COMPLETED' &&
+                                                    !row.xendit_disbursement_id ? (
+                                                    <span className="text-xs italic text-gray-500">
+                                                        Ditutup (Full Refund)
+                                                    </span>
+                                                ) : (
+                                                    <span className="rounded border border-[#E5E7EB] bg-[#F3F4F6] px-2 py-0.5 font-mono text-[11px] text-gray-700">
+                                                        {row.xendit_disbursement_id ?? '—'}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="py-3.5 px-4 text-right text-sm font-semibold text-gray-900 whitespace-nowrap tabular-nums">
                                                 {formatRupiah(row.amount)}

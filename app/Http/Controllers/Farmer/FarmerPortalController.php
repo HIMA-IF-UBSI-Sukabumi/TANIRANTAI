@@ -51,6 +51,22 @@ class FarmerPortalController extends Controller
             ->where('payout_status', 'COMPLETED')
             ->sum('amount');
 
+        $payoutHistory = EscrowAndPayoutLedger::query()
+            ->where('recipient_user_id', $user->id)
+            ->where('recipient_type', 'FARMER')
+            ->with('preOrder:id,order_code')
+            ->latest()
+            ->limit(10)
+            ->get()
+            ->map(fn (EscrowAndPayoutLedger $ledger) => [
+                'id' => $ledger->id,
+                'order_code' => $ledger->preOrder?->order_code ?? '-',
+                'amount' => (float) $ledger->amount,
+                'payout_status' => $ledger->payout_status,
+                'date' => ($ledger->disbursed_at ?? $ledger->created_at)?->toIso8601String(),
+            ])
+            ->values();
+
         $activeListings = $listings->where('status', 'ACTIVE');
 
         return Inertia::render('Farmer/Dashboard', [
@@ -66,6 +82,28 @@ class FarmerPortalController extends Controller
             ] : null,
             'hubName' => $profile?->gapoktanHub?->hub_name,
             'listings' => $listings->values(),
+            'payoutHistory' => $payoutHistory,
+        ]);
+    }
+
+    public function payouts(Request $request): Response
+    {
+        $payouts = EscrowAndPayoutLedger::query()
+            ->where('recipient_user_id', $request->user()->getKey())
+            ->where('recipient_type', 'FARMER')
+            ->with('preOrder:id,order_code')
+            ->latest()
+            ->paginate(15)
+            ->through(fn (EscrowAndPayoutLedger $ledger) => [
+                'id' => $ledger->id,
+                'order_code' => $ledger->preOrder?->order_code ?? '-',
+                'amount' => (float) $ledger->amount,
+                'payout_status' => $ledger->payout_status,
+                'date' => ($ledger->disbursed_at ?? $ledger->created_at)?->toIso8601String(),
+            ]);
+
+        return Inertia::render('Farmer/PayoutHistory', [
+            'payouts' => $payouts,
         ]);
     }
 
