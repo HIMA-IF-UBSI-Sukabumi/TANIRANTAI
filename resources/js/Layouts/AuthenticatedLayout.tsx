@@ -1,11 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
-import { LogOut, Menu, X } from 'lucide-react';
+import { LockKeyhole, LogOut, Menu, X } from 'lucide-react';
 import { PropsWithChildren, useState } from 'react';
 import { PageProps, UserRole } from '@/types';
 
 interface NavItem {
     label: string;
     href: string;
+    operational?: boolean;
 }
 
 const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
@@ -28,10 +29,10 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
         { label: 'Rekening Pencairan', href: '/farmer/payout-account' },
     ],
     gapoktan_admin: [
-        { label: 'Stok Masuk', href: '/gapoktan/stock-incoming' },
-        { label: 'Inspeksi QC', href: '/gapoktan/qc-inspection' },
-        { label: 'Manajemen Pengiriman', href: '/gapoktan/deliveries' },
-        { label: 'Laporan Komisi', href: '/gapoktan/commission-report' },
+        { label: 'Stok Masuk', href: '/gapoktan/stock-incoming', operational: true },
+        { label: 'Inspeksi QC', href: '/gapoktan/qc-inspection', operational: true },
+        { label: 'Manajemen Pengiriman', href: '/gapoktan/deliveries', operational: true },
+        { label: 'Laporan Komisi', href: '/gapoktan/commission-report', operational: true },
         { label: 'Profil Hub', href: '/gapoktan/profile' },
     ],
 };
@@ -60,6 +61,7 @@ export default function AuthenticatedLayout({
     const errors = page.props.errors as ValidationErrors | undefined;
     const currentUrl = page.url;
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [lockedMenuItem, setLockedMenuItem] = useState<NavItem | null>(null);
 
     const validationErrorMessages = Object.values(errors ?? {}).filter(
         (message): message is string =>
@@ -67,6 +69,10 @@ export default function AuthenticatedLayout({
     );
     const user = auth.user;
     const navItems = user ? NAV_BY_ROLE[user.role] ?? [] : [];
+    const hubVerification = page.props.gapoktanHubVerification;
+    const canAccessHubOperations =
+        hubVerification?.verification_status === 'approved' &&
+        hubVerification.is_verified;
 
     const isActive = (href: string) => {
         return currentUrl === href || currentUrl.startsWith(`${href}/`);
@@ -96,6 +102,31 @@ export default function AuthenticatedLayout({
 
                 {navItems.map((item) => {
                     const active = isActive(item.href);
+
+                    if (
+                        user?.role === 'gapoktan_admin' &&
+                        item.operational &&
+                        !canAccessHubOperations
+                    ) {
+                        return (
+                            <button
+                                key={item.href}
+                                type="button"
+                                onClick={() => {
+                                    setLockedMenuItem(item);
+                                    setMobileOpen(false);
+                                }}
+                                className="flex w-full items-center justify-between rounded-md border border-transparent px-3 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900"
+                            >
+                                <span>{item.label}</span>
+                                <LockKeyhole
+                                    aria-hidden="true"
+                                    className="h-3.5 w-3.5 text-gray-400"
+                                />
+                            </button>
+                        );
+                    }
+
                     return (
                         <Link
                             key={item.href}
@@ -229,6 +260,61 @@ export default function AuthenticatedLayout({
                     {children}
                 </main>
             </div>
+
+            {lockedMenuItem && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                    onClick={() => setLockedMenuItem(null)}
+                >
+                    <section
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="hub-access-dialog-title"
+                        className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <h2
+                            id="hub-access-dialog-title"
+                            className="text-lg font-semibold text-gray-900"
+                        >
+                            {hubVerification?.verification_status === 'missing'
+                                ? 'Profil Hub Belum Lengkap'
+                                : hubVerification?.verification_status === 'rejected'
+                                  ? 'Pengajuan Hub Ditolak'
+                                  : 'Menunggu Verifikasi Admin'}
+                        </h2>
+                        <p className="mt-2 text-sm leading-relaxed text-gray-600">
+                            {hubVerification?.verification_status === 'missing'
+                                ? 'Lengkapi profil Hub untuk mengajukan verifikasi. Fitur operasional akan terbuka setelah disetujui Admin.'
+                                : hubVerification?.verification_status === 'rejected'
+                                  ? 'Perbaiki profil dan ajukan kembali. Fitur operasional akan terbuka setelah disetujui Admin.'
+                                  : 'Fitur operasional akan terbuka setelah profil Hub disetujui Admin.'}
+                        </p>
+                        {hubVerification?.verification_status === 'rejected' &&
+                            hubVerification.verification_note && (
+                                <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                                    Catatan Admin: {hubVerification.verification_note}
+                                </p>
+                            )}
+                        <div className="mt-6 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setLockedMenuItem(null)}
+                                className="rounded-md border border-[#D1D5DB] px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                            >
+                                Tutup
+                            </button>
+                            <Link
+                                href="/gapoktan/profile"
+                                onClick={() => setLockedMenuItem(null)}
+                                className="rounded-md bg-[#15803D] px-4 py-2 text-sm font-medium text-white hover:bg-[#166534]"
+                            >
+                                Lihat Profil Hub
+                            </Link>
+                        </div>
+                    </section>
+                </div>
+            )}
         </div>
     );
 }

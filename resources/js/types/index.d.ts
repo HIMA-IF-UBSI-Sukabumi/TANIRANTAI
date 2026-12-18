@@ -8,6 +8,18 @@ export interface User {
     phone_number: string | null;
 }
 
+export type GapoktanVerificationStatus =
+    | 'missing'
+    | 'pending'
+    | 'rejected'
+    | 'approved';
+
+export interface GapoktanHubVerificationState {
+    verification_status: GapoktanVerificationStatus;
+    verification_note: string | null;
+    is_verified: boolean;
+}
+
 export interface GapoktanHub {
     id: string;
     user_id: string;
@@ -163,5 +175,6 @@ export type PageProps<T extends Record<string, unknown> = Record<string, unknown
         error?: string | null;
         warning?: string | null;
     };
+    gapoktanHubVerification?: GapoktanHubVerificationState | null;
     [key: string]: unknown;
 };

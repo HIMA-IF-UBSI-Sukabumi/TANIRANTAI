@@ -20,6 +20,23 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $gapoktanHubVerification = null;
+
+        if ($user?->role === 'gapoktan_admin') {
+            $hub = $user->gapoktanHub;
+            $verificationStatus = match (true) {
+                $hub === null => 'missing',
+                $hub->verification_status === 'rejected' => 'rejected',
+                $hub->verification_status === 'approved' && $hub->is_verified => 'approved',
+                default => 'pending',
+            };
+
+            $gapoktanHubVerification = [
+                'verification_status' => $verificationStatus,
+                'verification_note' => $hub?->verification_note,
+                'is_verified' => (bool) $hub?->is_verified,
+            ];
+        }
 
         return [
             ...parent::share($request),
@@ -32,6 +49,7 @@ class HandleInertiaRequests extends Middleware
                     'phone_number' => $user->phone_number,
                 ] : null,
             ],
+            'gapoktanHubVerification' => $gapoktanHubVerification,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
