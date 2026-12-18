@@ -58,7 +58,11 @@ class ProfileController extends Controller
 
     public function updateGapoktan(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        $hub = $user->gapoktanHub;
         $validated = $request->validate([
+            'hub_name' => [$hub ? 'sometimes' : 'required', 'string', 'max:255'],
+            'leader_name' => [$hub ? 'sometimes' : 'required', 'string', 'max:255'],
             'address_text' => ['required', 'string', 'max:1000'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
@@ -67,15 +71,22 @@ class ProfileController extends Controller
             'bank_account_holder' => ['required', 'string', 'max:100'],
         ]);
 
-        $hub = $request->user()->gapoktanHub;
+        $wasRejected = $hub?->verification_status === 'rejected';
 
-        if (! $hub) {
-            return back()->with('error', 'Profil hub belum terdaftar. Hubungi admin untuk pendaftaran hub.');
+        if ($hub === null || $wasRejected) {
+            $validated['verification_status'] = 'pending';
+            $validated['is_verified'] = false;
+            $validated['verification_note'] = null;
         }
 
-        $hub->update($validated);
+        $user->gapoktanHub()->updateOrCreate([], $validated);
 
-        return back()->with('success', 'Profil hub berhasil disimpan.');
+        return back()->with(
+            'success',
+            $hub === null || $wasRejected
+                ? 'Profil Hub berhasil diajukan untuk verifikasi Admin.'
+                : 'Profil Hub berhasil disimpan.'
+        );
     }
 
     public function showGapoktan(Request $request): Response
@@ -93,6 +104,8 @@ class ProfileController extends Controller
                 'bank_account_number' => $hub->bank_account_number,
                 'bank_account_holder' => $hub->bank_account_holder,
                 'is_verified' => (bool) $hub->is_verified,
+                'verification_status' => $hub->verification_status,
+                'verification_note' => $hub->verification_note,
             ] : null,
         ]);
     }

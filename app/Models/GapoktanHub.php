@@ -23,8 +23,25 @@ class GapoktanHub extends Model
         'bank_account_number',
         'bank_account_holder',
         'is_verified',
+        'verification_status',
+        'verification_note',
         'dispute_rate',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (GapoktanHub $hub): void {
+            if ($hub->isDirty('verification_status')) {
+                $hub->is_verified = $hub->verification_status === 'approved';
+
+                return;
+            }
+
+            if ($hub->isDirty('is_verified')) {
+                $hub->verification_status = $hub->is_verified ? 'approved' : 'pending';
+            }
+        });
+    }
 
     protected function casts(): array
     {

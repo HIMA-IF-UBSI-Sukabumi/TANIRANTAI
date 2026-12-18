@@ -13,6 +13,8 @@ interface HubProfileData {
     bank_account_number: string;
     bank_account_holder: string;
     is_verified: boolean;
+    verification_status: 'pending' | 'approved' | 'rejected';
+    verification_note: string | null;
 }
 
 interface HubProfileProps {
@@ -24,6 +26,8 @@ const BANK_OPTIONS = ['BCA', 'BRI', 'BNI', 'MANDIRI', 'BSI', 'CIMB'];
 export default function HubProfile({ hub }: HubProfileProps) {
     const [locationError, setLocationError] = useState('');
     const { data, setData, put, processing, errors } = useForm({
+        hub_name: hub?.hub_name ?? '',
+        leader_name: hub?.leader_name ?? '',
         address_text: hub?.address_text ?? '',
         latitude: hub?.latitude?.toString() ?? '',
         longitude: hub?.longitude?.toString() ?? '',
@@ -64,60 +68,50 @@ export default function HubProfile({ hub }: HubProfileProps) {
 
             <div className="mx-auto max-w-[760px] space-y-5">
                 {!hub ? (
-                    <section className="rounded-lg border border-amber-200 bg-amber-50 p-5">
-                        <div className="flex items-start gap-3">
-                            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
-                            <div>
-                                <h2 className="text-sm font-semibold text-amber-950">
-                                    Profil Hub belum tersedia
-                                </h2>
-                                <p className="mt-1 text-sm leading-relaxed text-amber-900">
-                                    Aktivasi operasional Hub memerlukan pendaftaran profil dan verifikasi Admin. Silakan hubungi Admin untuk mendaftarkan Hub Anda; halaman ini akan menampilkan detail profil setelah Hub dibuat.
-                                </p>
-                            </div>
-
-                        </div>
-                    </section>
+                    <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                        Lengkapi profil Hub Anda untuk mengajukan verifikasi Admin.
+                    </p>
+                ) : hub.verification_status === 'pending' ? (
+                    <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                        Menunggu Verifikasi Admin — Fitur operasional akan terbuka setelah disetujui.
+                    </p>
+                ) : hub.verification_status === 'rejected' ? (
+                    <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+                        Pengajuan Ditolak — {hub.verification_note ?? 'Admin belum memberikan catatan.'} Perbaiki data dan simpan ulang untuk mengajukan kembali.
+                    </p>
                 ) : (
-                    <>
-                        <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E5E7EB] bg-white p-5">
-                            <div>
-                                <h2 className="text-base font-semibold text-gray-900">
-                                    {hub.hub_name}
-                                </h2>
-                                <p className="mt-1 text-sm text-gray-600">
-                                    Pengurus: {hub.leader_name}
-                                </p>
-                            </div>
+                    <p className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1.5 text-sm font-medium text-[#15803D]">
+                        <CheckCircle2 className="h-4 w-4" /> Hub Terverifikasi
+                    </p>
+                )}
 
-                            <span
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-                                    hub.is_verified
-                                        ? 'border-[#DCFCE7] bg-[#F0FDF4] text-[#15803D]'
-                                        : 'border-amber-200 bg-amber-50 text-amber-800'
-                                }`}
-                            >
-                                {hub.is_verified ? (
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                ) : (
-                                    <ShieldAlert className="h-3.5 w-3.5" />
-                                )}
-                                {hub.is_verified
-                                    ? 'Terverifikasi'
-                                    : 'Menunggu verifikasi Admin'}
-                            </span>
-                        </section>
+                <section className="rounded-lg border border-[#E5E7EB] bg-white p-5">
+                    <h2 className="text-base font-semibold text-gray-900">
+                        {hub ? data.hub_name : 'Pendaftaran Profil Hub'}
+                    </h2>
+                    {hub && (
+                        <p className="mt-1 text-sm text-gray-600">
+                            Pengurus: {data.leader_name}
+                        </p>
+                    )}
+                </section>
 
-                        {!hub.is_verified && (
-                            <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                                Aktivasi Hub memerlukan verifikasi Admin. Lengkapi alamat dan rekening di bawah, lalu hubungi Admin untuk proses verifikasi.
-                            </p>
-                        )}
-
-                        <form
+                <form
                             onSubmit={submit}
                             className="space-y-5 rounded-lg border border-[#E5E7EB] bg-white p-5"
                         >
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label htmlFor="hub_name" className="block text-xs font-medium text-gray-700">Nama Hub</label>
+                                    <input id="hub_name" value={data.hub_name} onChange={(event) => setData('hub_name', event.target.value)} required maxLength={255} className="mt-1.5 block h-10 w-full rounded-lg border border-[#D1D5DB] px-3 text-sm focus:border-[#15803D] focus:outline-none" />
+                                    {errors.hub_name && <p className="mt-1 text-xs text-red-600">{errors.hub_name}</p>}
+                                </div>
+                                <div>
+                                    <label htmlFor="leader_name" className="block text-xs font-medium text-gray-700">Nama Pengurus</label>
+                                    <input id="leader_name" value={data.leader_name} onChange={(event) => setData('leader_name', event.target.value)} required maxLength={255} className="mt-1.5 block h-10 w-full rounded-lg border border-[#D1D5DB] px-3 text-sm focus:border-[#15803D] focus:outline-none" />
+                                    {errors.leader_name && <p className="mt-1 text-xs text-red-600">{errors.leader_name}</p>}
+                                </div>
+                            </div>
                             <div>
                                 <label
                                     htmlFor="address_text"
@@ -249,9 +243,7 @@ export default function HubProfile({ hub }: HubProfileProps) {
                                     {processing ? 'Menyimpan...' : 'Simpan Profil Hub'}
                                 </button>
                             </div>
-                        </form>
-                    </>
-                )}
+                </form>
             </div>
         </AuthenticatedLayout>
     );

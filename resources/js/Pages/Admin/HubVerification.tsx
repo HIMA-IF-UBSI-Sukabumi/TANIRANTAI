@@ -15,23 +15,28 @@ export interface AdminHubItem {
     farmer_count: number;
     dispute_rate: number;
     is_verified: boolean;
+    verification_status: 'pending' | 'approved' | 'rejected';
+    verification_note: string | null;
 }
 
 interface HubVerificationProps {
     hubs: AdminHubItem[];
 }
 
-type HubFilter = 'all' | 'verified' | 'pending';
+type HubFilter = 'all' | 'approved' | 'pending' | 'rejected';
 
 export default function HubVerification({ hubs }: HubVerificationProps) {
     const [filter, setFilter] = useState<HubFilter>('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [processingId, setProcessingId] = useState<string | null>(null);
+    const [verificationNotes, setVerificationNotes] = useState<Record<string, string>>({});
 
     const pendingCount = useMemo(
-        () => hubs.filter((h) => !h.is_verified).length,
+        () => hubs.filter((hub) => hub.verification_status === 'pending').length,
         [hubs]
     );
+    const approvedCount = hubs.filter((hub) => hub.verification_status === 'approved').length;
+    const rejectedCount = hubs.filter((hub) => hub.verification_status === 'rejected').length;
 
     const avgDisputeRate = useMemo(() => {
         if (hubs.length === 0) {
@@ -42,10 +47,7 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
 
     const filteredHubs = useMemo(() => {
         return hubs.filter((hub) => {
-            if (filter === 'verified' && !hub.is_verified) {
-                return false;
-            }
-            if (filter === 'pending' && hub.is_verified) {
+            if (filter !== 'all' && hub.verification_status !== filter) {
                 return false;
             }
             if (searchQuery.trim() !== '') {
@@ -60,11 +62,15 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
         });
     }, [hubs, filter, searchQuery]);
 
-    const toggleVerification = (hubId: string) => {
+    const reviewHub = (hubId: string, decision: 'approve' | 'reject') => {
         setProcessingId(hubId);
-        router.post(
-            `/admin/hubs/${hubId}/toggle-verification`,
-            {},
+        router.patch(
+            `/admin/hubs/${hubId}/verify`,
+            {
+                decision,
+                verification_note:
+                    decision === 'reject' ? verificationNotes[hubId] ?? '' : null,
+            },
             {
                 preserveScroll: true,
                 onFinish: () => setProcessingId(null),
@@ -92,7 +98,7 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
 
                     <div className="bg-white border border-[#E5E7EB] rounded-lg p-5">
                         <span className="text-xs font-medium text-gray-500">
-                            Menunggu Verifikasi / Nonaktif
+                            Menunggu Verifikasi
                         </span>
                         <div className="mt-2 text-2xl font-bold text-amber-700 tabular-nums">
                             {pendingCount} Hub
@@ -121,12 +127,16 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                             [
                                 { id: 'all', label: `Semua (${hubs.length})` },
                                 {
-                                    id: 'verified',
-                                    label: `Terverifikasi (${hubs.length - pendingCount})`,
+                                    id: 'approved',
+                                    label: `Terverifikasi (${approvedCount})`,
                                 },
                                 {
                                     id: 'pending',
                                     label: `Menunggu Review (${pendingCount})`,
+                                },
+                                {
+                                    id: 'rejected',
+                                    label: `Ditolak (${rejectedCount})`,
                                 },
                             ] as const
                         ).map((tab) => (
@@ -219,6 +229,11 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                                                 <div className="mt-0.5 text-xs text-gray-500">
                                                     {hub.leader_name}
                                                 </div>
+                                                {hub.verification_note && (
+                                                    <p className="mt-2 max-w-xs text-xs text-red-700">
+                                                        Catatan Admin: {hub.verification_note}
+                                                    </p>
+                                                )}
                                             </td>
                                             <td className="py-4 px-4">
                                                 <div className="text-xs text-gray-700 flex items-start gap-1.5 max-w-[240px]">
@@ -253,10 +268,14 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                                                 </span>
                                             </td>
                                             <td className="py-4 px-4 text-center whitespace-nowrap">
-                                                {hub.is_verified ? (
+                                                {hub.verification_status === 'approved' ? (
                                                     <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-medium text-[#15803D]">
                                                         <CheckCircle2 className="w-3 h-3" />
                                                         Terverifikasi
+                                                    </span>
+                                                ) : hub.verification_status === 'rejected' ? (
+                                                    <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-medium text-red-800">
+                                                        Ditolak
                                                     </span>
                                                 ) : (
                                                     <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
@@ -264,23 +283,35 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="py-4 px-5 text-right whitespace-nowrap">
-                                                <button
-                                                    type="button"
-                                                    disabled={processingId === hub.id}
-                                                    onClick={() => toggleVerification(hub.id)}
-                                                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                                                        hub.is_verified
-                                                            ? 'border border-[#E5E7EB] bg-white text-gray-700 hover:bg-gray-50'
-                                                            : 'bg-[#15803D] hover:bg-[#166534] text-white'
-                                                    }`}
-                                                >
-                                                    {processingId === hub.id
-                                                        ? 'Memproses...'
-                                                        : hub.is_verified
-                                                          ? 'Nonaktifkan'
-                                                          : 'Verifikasi & Aktifkan'}
-                                                </button>
+                                            <td className="min-w-64 space-y-2 px-5 py-4">
+                                                <input
+                                                    aria-label={`Catatan penolakan ${hub.hub_name}`}
+                                                    value={verificationNotes[hub.id] ?? ''}
+                                                    onChange={(event) => setVerificationNotes({
+                                                        ...verificationNotes,
+                                                        [hub.id]: event.target.value,
+                                                    })}
+                                                    placeholder="Catatan penolakan (opsional)"
+                                                    className="h-9 w-full rounded-md border border-[#D1D5DB] px-2 text-xs"
+                                                />
+                                                <div className="flex justify-end gap-2">
+                                                    <button
+                                                        type="button"
+                                                        disabled={processingId === hub.id}
+                                                        onClick={() => reviewHub(hub.id, 'reject')}
+                                                        className="rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                                    >
+                                                        Tolak
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={processingId === hub.id}
+                                                        onClick={() => reviewHub(hub.id, 'approve')}
+                                                        className="rounded-md bg-[#15803D] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#166534] disabled:opacity-50"
+                                                    >
+                                                        {processingId === hub.id ? 'Memproses...' : 'Verifikasi'}
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     );

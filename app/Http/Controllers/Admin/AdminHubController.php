@@ -35,6 +35,8 @@ class AdminHubController extends Controller
                 'farmer_count' => $hub->farmer_profiles_count,
                 'dispute_rate' => (float) $hub->dispute_rate,
                 'is_verified' => (bool) $hub->is_verified,
+                'verification_status' => $hub->verification_status,
+                'verification_note' => $hub->verification_note,
             ])
             ->values();
 
@@ -43,21 +45,37 @@ class AdminHubController extends Controller
 
     public function verify(Request $request, GapoktanHub $hub): RedirectResponse
     {
-        $request->validate([
+        $validated = $request->validate([
+            'decision' => ['sometimes', 'required', Rule::in(['approve', 'reject'])],
             'is_verified' => ['sometimes', 'boolean'],
+            'verification_note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $isVerified = $request->has('is_verified')
+        $decision = $validated['decision'] ?? null;
+        $isApproved = $decision !== null
+            ? $decision === 'approve'
+            : ($request->has('is_verified')
             ? $request->boolean('is_verified')
-            : ! $hub->is_verified;
+            : ! $hub->is_verified);
+        $verificationStatus = $decision === 'reject'
+            ? 'rejected'
+            : ($isApproved ? 'approved' : 'pending');
 
-        $hub->update(['is_verified' => $isVerified]);
+        $hub->update([
+            'verification_status' => $verificationStatus,
+            'is_verified' => $isApproved,
+            'verification_note' => $verificationStatus === 'rejected'
+                ? ($validated['verification_note'] ?? null)
+                : null,
+        ]);
 
         return back()->with(
             'success',
-            $isVerified
-                ? "Hub {$hub->hub_name} berhasil diverifikasi."
-                : "Verifikasi hub {$hub->hub_name} dicabut."
+            match ($verificationStatus) {
+                'approved' => "Hub {$hub->hub_name} berhasil diverifikasi.",
+                'rejected' => "Pengajuan Hub {$hub->hub_name} ditolak.",
+                default => "Status Hub {$hub->hub_name} dikembalikan ke menunggu verifikasi.",
+            }
         );
     }
 

@@ -59,7 +59,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/hubs', [AdminHubController::class, 'index'])->name('hubs.index');
     Route::patch('/hubs/{hub}/verify', [AdminHubController::class, 'verify'])->name('hubs.verify');
     Route::get('/hub-verification', [AdminHubController::class, 'index'])->name('hub-verification');
-    Route::post('/hubs/{hub}/toggle-verification', [AdminPortalController::class, 'toggleHubVerification'])->name('hubs.toggle-verification');
+    Route::post('/hubs/{hub}/toggle-verification', [AdminHubController::class, 'verify'])->name('hubs.toggle-verification');
     Route::get('/escrow-ledger', [AdminHubController::class, 'ledger'])->name('escrow-ledger');
 });
 
@@ -94,14 +94,17 @@ Route::middleware(['auth', 'role:farmer'])->prefix('farmer')->name('farmer.')->g
 
 // Gapoktan Hub Routes
 Route::middleware(['auth', 'role:gapoktan_admin'])->prefix('gapoktan')->name('gapoktan.')->group(function () {
-    Route::get('/stock-incoming', [GapoktanPortalController::class, 'stockIncoming'])->name('stock-incoming');
-    Route::get('/qc-inspection', [GapoktanPortalController::class, 'qcInspection'])->name('qc-inspection');
-    Route::get('/deliveries', [GapoktanPortalController::class, 'deliveries'])->name('deliveries');
-    Route::get('/deliveries/{order}', [GapoktanPortalController::class, 'deliveryDetail'])->name('deliveries.show');
-    Route::get('/commission-report', [GapoktanPortalController::class, 'commissionReport'])->name('commission-report');
     Route::get('/profile', [ProfileController::class, 'showGapoktan'])->name('profile');
-    Route::post('/orders/{order}/qc', [HubQcController::class, 'qc'])->name('orders.qc');
-    Route::post('/orders/{order}/in-transit', [DeliveryProofController::class, 'inTransit'])->name('orders.in-transit');
-    Route::post('/orders/{order}/deliver', [DeliveryProofController::class, 'deliver'])->name('orders.deliver');
     Route::put('/profile', [ProfileController::class, 'updateGapoktan'])->name('profile.update');
+
+    Route::middleware('gapoktan.verified')->group(function (): void {
+        Route::get('/stock-incoming', [GapoktanPortalController::class, 'stockIncoming'])->name('stock-incoming');
+        Route::get('/qc-inspection', [GapoktanPortalController::class, 'qcInspection'])->name('qc-inspection');
+        Route::get('/deliveries', [GapoktanPortalController::class, 'deliveries'])->name('deliveries');
+        Route::get('/deliveries/{order}', [GapoktanPortalController::class, 'deliveryDetail'])->name('deliveries.show');
+        Route::get('/commission-report', [GapoktanPortalController::class, 'commissionReport'])->name('commission-report');
+        Route::post('/orders/{order}/qc', [HubQcController::class, 'qc'])->name('orders.qc');
+        Route::post('/orders/{order}/in-transit', [DeliveryProofController::class, 'inTransit'])->name('orders.in-transit');
+        Route::post('/orders/{order}/deliver', [DeliveryProofController::class, 'deliver'])->name('orders.deliver');
+    });
 });
