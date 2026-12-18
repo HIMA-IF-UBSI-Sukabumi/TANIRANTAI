@@ -8,6 +8,7 @@ use App\Models\GapoktanHub;
 use App\Models\HarvestListing;
 use App\Models\PreOrder;
 use App\Models\User;
+use App\Services\XenditService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -50,6 +51,29 @@ class BuyerPreOrderTest extends TestCase
             ->withHeaders($this->inertiaHeaders())
             ->get(route('buyer.catalog', ['q' => $hubName]));
         $byHub->assertJsonPath('props.listings.data.0.id', $listing->id);
+    }
+
+    public function test_invoice_only_enables_configured_payment_methods(): void
+    {
+        config(['services.xendit.secret_key' => 'xnd_development_test_key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'api.xendit.co/v2/invoices' => Http::response([
+                'id' => 'inv_methods_test',
+                'invoice_url' => 'https://checkout.xendit.co/web/inv_methods_test',
+            ]),
+        ]);
+
+        app(XenditService::class)->createInvoice(
+            'TR-PAYMENT-METHODS',
+            1150,
+            'buyer@example.com',
+            'Test payment methods',
+            'https://example.com/orders/123',
+        );
+
+        Http::assertSent(fn ($httpRequest): bool => $httpRequest->url() === 'https://api.xendit.co/v2/invoices'
+            && $httpRequest['payment_methods'] === ['QRIS', 'DANA', 'GOPAY', 'SHOPEEPAY', 'CARDS']);
     }
 
     public function test_checkout_creates_invoice_and_reserves_all_remaining_stock(): void
