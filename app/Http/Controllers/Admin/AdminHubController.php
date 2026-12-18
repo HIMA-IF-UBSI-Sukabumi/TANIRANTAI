@@ -18,6 +18,7 @@ class AdminHubController extends Controller
     public function index(): Response
     {
         $hubs = GapoktanHub::query()
+            ->with('user:id,name,email')
             ->withCount('farmerProfiles')
             ->orderBy('is_verified')
             ->orderBy('hub_name')
@@ -27,16 +28,23 @@ class AdminHubController extends Controller
                 'hub_name' => $hub->hub_name,
                 'leader_name' => $hub->leader_name,
                 'address_text' => $hub->address_text,
-                'latitude' => (string) $hub->latitude,
-                'longitude' => (string) $hub->longitude,
+                'latitude' => $hub->latitude === null ? null : (string) $hub->latitude,
+                'longitude' => $hub->longitude === null ? null : (string) $hub->longitude,
                 'bank_code' => $hub->bank_code,
                 'bank_account_number' => $hub->bank_account_number,
                 'bank_account_holder' => $hub->bank_account_holder,
                 'farmer_count' => $hub->farmer_profiles_count,
+                'farmer_profiles_count' => $hub->farmer_profiles_count,
                 'dispute_rate' => (float) $hub->dispute_rate,
                 'is_verified' => (bool) $hub->is_verified,
                 'verification_status' => $hub->verification_status,
                 'verification_note' => $hub->verification_note,
+                'owner' => [
+                    'name' => $hub->user?->name,
+                    'email' => $hub->user?->email,
+                ],
+                'created_at' => $hub->created_at?->toIso8601String(),
+                'updated_at' => $hub->updated_at?->toIso8601String(),
             ])
             ->values();
 

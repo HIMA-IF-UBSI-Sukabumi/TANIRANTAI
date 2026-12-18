@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { CheckCircle2, MapPin, Search, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, MapPin, Search, ShieldAlert, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 
@@ -8,15 +8,23 @@ export interface AdminHubItem {
     hub_name: string;
     leader_name: string;
     address_text: string;
-    latitude: string;
-    longitude: string;
+    latitude: string | null;
+    longitude: string | null;
     bank_code: string;
     bank_account_number: string;
+    bank_account_holder: string;
     farmer_count: number;
+    farmer_profiles_count: number;
     dispute_rate: number;
     is_verified: boolean;
     verification_status: 'pending' | 'approved' | 'rejected';
     verification_note: string | null;
+    owner: {
+        name: string | null;
+        email: string | null;
+    };
+    created_at: string | null;
+    updated_at: string | null;
 }
 
 interface HubVerificationProps {
@@ -25,11 +33,51 @@ interface HubVerificationProps {
 
 type HubFilter = 'all' | 'approved' | 'pending' | 'rejected';
 
+const VERIFICATION_STATUS_LABELS = {
+    pending: 'Menunggu Verifikasi',
+    approved: 'Terverifikasi',
+    rejected: 'Ditolak',
+} as const;
+
+function formatDateTime(dateString: string | null): string {
+    if (!dateString) {
+        return '—';
+    }
+
+    return new Intl.DateTimeFormat('id-ID', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(new Date(dateString));
+}
+
+function VerificationBadge({
+    status,
+}: {
+    status: AdminHubItem['verification_status'];
+}) {
+    const className =
+        status === 'approved'
+            ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#15803D]'
+            : status === 'rejected'
+              ? 'border-red-200 bg-red-50 text-red-800'
+              : 'border-amber-200 bg-amber-50 text-amber-800';
+
+    return (
+        <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium ${className}`}
+        >
+            {status === 'approved' && <CheckCircle2 className="h-3.5 w-3.5" />}
+            {VERIFICATION_STATUS_LABELS[status]}
+        </span>
+    );
+}
+
 export default function HubVerification({ hubs }: HubVerificationProps) {
     const [filter, setFilter] = useState<HubFilter>('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [processingId, setProcessingId] = useState<string | null>(null);
     const [verificationNotes, setVerificationNotes] = useState<Record<string, string>>({});
+    const [selectedHub, setSelectedHub] = useState<AdminHubItem | null>(null);
 
     const pendingCount = useMemo(
         () => hubs.filter((hub) => hub.verification_status === 'pending').length,
@@ -268,20 +316,7 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                                                 </span>
                                             </td>
                                             <td className="py-4 px-4 text-center whitespace-nowrap">
-                                                {hub.verification_status === 'approved' ? (
-                                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-medium text-[#15803D]">
-                                                        <CheckCircle2 className="w-3 h-3" />
-                                                        Terverifikasi
-                                                    </span>
-                                                ) : hub.verification_status === 'rejected' ? (
-                                                    <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-medium text-red-800">
-                                                        Ditolak
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
-                                                        Menunggu Verifikasi
-                                                    </span>
-                                                )}
+                                                <VerificationBadge status={hub.verification_status} />
                                             </td>
                                             <td className="min-w-64 space-y-2 px-5 py-4">
                                                 <input
@@ -295,6 +330,13 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                                                     className="h-9 w-full rounded-md border border-[#D1D5DB] px-2 text-xs"
                                                 />
                                                 <div className="flex justify-end gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setSelectedHub(hub)}
+                                                        className="rounded-md border border-[#D1D5DB] px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                                    >
+                                                        Lihat Detail
+                                                    </button>
                                                     <button
                                                         type="button"
                                                         disabled={processingId === hub.id}
@@ -321,6 +363,134 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                     </div>
                 </div>
             </div>
+
+            {selectedHub && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                    onClick={() => setSelectedHub(null)}
+                >
+                    <section
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="hub-detail-title"
+                        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-xl"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-[#E5E7EB] bg-white px-6 py-5">
+                            <div>
+                                <h2 id="hub-detail-title" className="text-lg font-semibold text-gray-900">
+                                    Detail Hub
+                                </h2>
+                                <p className="mt-1 text-sm text-gray-500">
+                                    {selectedHub.hub_name}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                aria-label="Tutup detail Hub"
+                                onClick={() => setSelectedHub(null)}
+                                className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </header>
+
+                        <div className="space-y-6 px-6 py-5">
+                            <section>
+                                <h3 className="text-sm font-semibold text-gray-900">Identitas Hub</h3>
+                                <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <dt className="text-xs text-gray-500">Nama Hub</dt>
+                                        <dd className="mt-1 text-sm text-gray-900">{selectedHub.hub_name}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-xs text-gray-500">Nama Pengurus</dt>
+                                        <dd className="mt-1 text-sm text-gray-900">{selectedHub.leader_name}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-xs text-gray-500">Nama Akun Pemilik</dt>
+                                        <dd className="mt-1 text-sm text-gray-900">{selectedHub.owner.name ?? '—'}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-xs text-gray-500">Email Pemilik</dt>
+                                        <dd className="mt-1 break-all text-sm text-gray-900">{selectedHub.owner.email ?? '—'}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-xs text-gray-500">Petani Terdaftar</dt>
+                                        <dd className="mt-1 text-sm text-gray-900">{selectedHub.farmer_profiles_count} petani</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-xs text-gray-500">Tanggal Pengajuan</dt>
+                                        <dd className="mt-1 text-sm text-gray-900">{formatDateTime(selectedHub.created_at)}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-xs text-gray-500">Terakhir Diperbarui</dt>
+                                        <dd className="mt-1 text-sm text-gray-900">{formatDateTime(selectedHub.updated_at)}</dd>
+                                    </div>
+                                </dl>
+                            </section>
+
+                            <section className="border-t border-[#E5E7EB] pt-5">
+                                <h3 className="text-sm font-semibold text-gray-900">Lokasi Hub</h3>
+                                <p className="mt-3 text-sm text-gray-700">{selectedHub.address_text}</p>
+                                {selectedHub.latitude !== null &&
+                                selectedHub.longitude !== null &&
+                                selectedHub.latitude.trim() !== '' &&
+                                selectedHub.longitude.trim() !== '' ? (
+                                    <a
+                                        href={`https://www.google.com/maps?q=${encodeURIComponent(`${selectedHub.latitude},${selectedHub.longitude}`)}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-2 inline-block text-sm font-medium text-[#15803D] hover:underline"
+                                    >
+                                        {selectedHub.latitude}, {selectedHub.longitude} · Buka di Google Maps
+                                    </a>
+                                ) : (
+                                    <p className="mt-2 text-sm text-gray-500">Koordinat belum diisi</p>
+                                )}
+                            </section>
+
+                            <section className="border-t border-[#E5E7EB] pt-5">
+                                <h3 className="text-sm font-semibold text-gray-900">Rekening Pencairan (Payout)</h3>
+                                <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <dt className="text-xs text-gray-500">Bank</dt>
+                                        <dd className="mt-1 text-sm text-gray-900">{selectedHub.bank_code}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-xs text-gray-500">Nomor Rekening</dt>
+                                        <dd className="mt-1 text-sm text-gray-900">{selectedHub.bank_account_number}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-xs text-gray-500">Nama Pemilik Rekening</dt>
+                                        <dd className="mt-1 text-sm text-gray-900">{selectedHub.bank_account_holder}</dd>
+                                    </div>
+                                </dl>
+                            </section>
+
+                            <section className="border-t border-[#E5E7EB] pt-5">
+                                <h3 className="text-sm font-semibold text-gray-900">Status &amp; Catatan Verifikasi</h3>
+                                <div className="mt-3">
+                                    <VerificationBadge status={selectedHub.verification_status} />
+                                </div>
+                                <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">
+                                    {selectedHub.verification_note ?? 'Tidak ada catatan verifikasi.'}
+                                </p>
+                            </section>
+                        </div>
+
+                        <footer className="flex justify-end border-t border-[#E5E7EB] bg-gray-50 px-6 py-4">
+                            <button
+                                type="button"
+                                onClick={() => setSelectedHub(null)}
+                                className="rounded-md bg-[#15803D] px-4 py-2 text-sm font-medium text-white hover:bg-[#166534]"
+                            >
+                                Tutup
+                            </button>
+                        </footer>
+                    </section>
+                </div>
+            )}
         </AuthenticatedLayout>
     );
 }
