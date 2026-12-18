@@ -17,20 +17,8 @@ class EnsureGapoktanVerified
     {
         $hub = $request->user()?->gapoktanHub;
 
-        if ($hub === null) {
-            return redirect()
-                ->route('gapoktan.profile')
-                ->with('warning', 'Lengkapi profil Hub terlebih dahulu untuk mengajukan verifikasi Admin.');
-        }
-
-        if (! $hub->is_verified || $hub->verification_status !== 'approved') {
-            $message = $hub->verification_status === 'rejected'
-                ? 'Pengajuan ditolak. Perbaiki profil Hub dan simpan ulang untuk mengajukan kembali.'
-                : 'Menunggu Verifikasi Admin — fitur operasional akan terbuka setelah disetujui.';
-
-            return redirect()
-                ->route('gapoktan.profile')
-                ->with('warning', $message);
+        if ($hub === null || ! $hub->is_verified || $hub->verification_status !== 'approved') {
+            return redirect()->route('gapoktan.profile');
         }
 
         return $next($request);
