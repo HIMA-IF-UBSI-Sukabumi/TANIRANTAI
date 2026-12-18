@@ -83,8 +83,8 @@ class DisputeController extends Controller
         $validated = $request->validate([
             'decision' => ['required', 'in:RESOLVED_REFUND,RESOLVED_REJECTED'],
             'refund_amount_buyer' => [
-                'required_if:decision,RESOLVED_REFUND',
-                'nullable',
+                'exclude_unless:decision,RESOLVED_REFUND',
+                'required',
                 'numeric',
                 'decimal:0,2',
                 'gt:0',
@@ -203,8 +203,8 @@ class DisputeController extends Controller
         return back()->with(
             'success',
             $dispute->status === 'RESOLVED_REFUND'
-                ? 'Permintaan refund diajukan ke Xendit. Sisa escrow akan dicairkan setelah refund berhasil.'
-                : 'Sengketa selesai: komplain ditolak dan escrow dicairkan penuh.',
+                ? 'Permintaan refund berhasil diajukan ke Xendit. Sisa escrow akan dicairkan setelah refund berhasil.'
+                : 'Komplain berhasil ditolak. Pesanan diselesaikan dan pencairan dana Petani serta Hub telah diproses.',
         );
     }
 

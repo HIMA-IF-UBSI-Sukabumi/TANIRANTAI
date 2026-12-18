@@ -352,10 +352,11 @@ export default function DisputeResolution({
                                     }
                                     onClick={() => {
                                         clearErrors();
-                                        setData(
-                                            'decision',
-                                            'RESOLVED_REJECTED'
-                                        );
+                                        setData((current) => ({
+                                            ...current,
+                                            decision: 'RESOLVED_REJECTED',
+                                            refund_amount_buyer: '',
+                                        }));
                                     }}
                                     className={`text-left p-4 rounded-lg border transition-colors cursor-pointer disabled:opacity-60 ${
                                         data.decision === 'RESOLVED_REJECTED'

@@ -302,7 +302,7 @@ class FarmerPortalController extends Controller
         $hubs = GapoktanHub::query()
             ->where('is_verified', true)
             ->orderBy('hub_name')
-            ->get(['id', 'hub_name', 'address_text']);
+            ->get(['id', 'hub_name', 'address_text', 'latitude', 'longitude']);
 
         return Inertia::render('Farmer/PayoutAccount', [
             'farmerProfile' => $profile ? [
@@ -310,6 +310,8 @@ class FarmerPortalController extends Controller
                 'gapoktan_hub_id' => $profile->gapoktan_hub_id,
                 'hub_name' => $profile->gapoktanHub?->hub_name ?? '-',
                 'hub_address' => $profile->gapoktanHub?->address_text ?? '-',
+                'hub_latitude' => $profile->gapoktanHub?->latitude,
+                'hub_longitude' => $profile->gapoktanHub?->longitude,
                 'land_area_m2' => $profile->land_area_m2,
                 'commodity_specialty' => $profile->commodity_specialty,
                 'bank_code' => $profile->bank_code,

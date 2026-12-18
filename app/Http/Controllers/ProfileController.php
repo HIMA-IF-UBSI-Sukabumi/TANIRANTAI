@@ -60,6 +60,8 @@ class ProfileController extends Controller
     {
         $validated = $request->validate([
             'address_text' => ['required', 'string', 'max:1000'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'bank_code' => ['required', Rule::in(self::BANK_CODES)],
             'bank_account_number' => ['required', 'string', 'max:30'],
             'bank_account_holder' => ['required', 'string', 'max:100'],
@@ -85,6 +87,8 @@ class ProfileController extends Controller
                 'hub_name' => $hub->hub_name,
                 'leader_name' => $hub->leader_name,
                 'address_text' => $hub->address_text,
+                'latitude' => $hub->latitude,
+                'longitude' => $hub->longitude,
                 'bank_code' => $hub->bank_code,
                 'bank_account_number' => $hub->bank_account_number,
                 'bank_account_holder' => $hub->bank_account_holder,

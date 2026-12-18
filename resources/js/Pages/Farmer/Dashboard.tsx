@@ -76,6 +76,13 @@ function formatDateId(dateString: string): string {
     }).format(new Date(dateString));
 }
 
+function isHarvestDatePast(dateString: string): boolean {
+    const today = new Date();
+    const todayDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+    return dateString < todayDate;
+}
+
 function maskAccountNumber(accountNumber: string): string {
     if (accountNumber.length <= 4) {
         return accountNumber;
@@ -272,6 +279,9 @@ export default function Dashboard({
                                         );
                                         const badge =
                                             LISTING_STATUS_BADGE[item.status];
+                                        const isExpired = isHarvestDatePast(
+                                            item.estimated_harvest_date
+                                        );
 
                                         return (
                                             <tr
@@ -306,11 +316,14 @@ export default function Dashboard({
                                                     <span
                                                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${badge.className}`}
                                                     >
-                                                        {badge.label}
+                                                        {isExpired
+                                                            ? 'Lewat Jadwal'
+                                                            : badge.label}
                                                     </span>
                                                 </td>
                                                 <td className="py-4 px-5 whitespace-nowrap text-right">
-                                                    {item.status === 'ACTIVE' ? (
+                                                    {item.status === 'ACTIVE' &&
+                                                    !isExpired ? (
                                                         <div className="inline-flex items-center gap-3">
                                                             <button
                                                                 type="button"

@@ -1,12 +1,14 @@
 import { Head, useForm } from '@inertiajs/react';
-import { CheckCircle2, ShieldAlert } from 'lucide-react';
-import { FormEvent } from 'react';
+import { CheckCircle2, MapPin, ShieldAlert } from 'lucide-react';
+import { FormEvent, useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 
 interface HubProfileData {
     hub_name: string;
     leader_name: string;
     address_text: string;
+    latitude: number | string | null;
+    longitude: number | string | null;
     bank_code: string;
     bank_account_number: string;
     bank_account_holder: string;
@@ -20,8 +22,11 @@ interface HubProfileProps {
 const BANK_OPTIONS = ['BCA', 'BRI', 'BNI', 'MANDIRI', 'BSI', 'CIMB'];
 
 export default function HubProfile({ hub }: HubProfileProps) {
+    const [locationError, setLocationError] = useState('');
     const { data, setData, put, processing, errors } = useForm({
         address_text: hub?.address_text ?? '',
+        latitude: hub?.latitude?.toString() ?? '',
+        longitude: hub?.longitude?.toString() ?? '',
         bank_code: hub?.bank_code ?? 'BCA',
         bank_account_number: hub?.bank_account_number ?? '',
         bank_account_holder: hub?.bank_account_holder ?? '',
@@ -30,6 +35,27 @@ export default function HubProfile({ hub }: HubProfileProps) {
     const submit = (event: FormEvent) => {
         event.preventDefault();
         put('/gapoktan/profile', { preserveScroll: true });
+    };
+
+    const useCurrentLocation = () => {
+        setLocationError('');
+
+        if (!navigator.geolocation) {
+            setLocationError('Browser tidak mendukung pengambilan lokasi.');
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            ({ coords }) => {
+                setData({
+                    ...data,
+                    latitude: coords.latitude.toFixed(8),
+                    longitude: coords.longitude.toFixed(8),
+                });
+            },
+            () => setLocationError('Lokasi tidak dapat diambil. Periksa izin lokasi browser.'),
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
     };
 
     return (
@@ -49,6 +75,7 @@ export default function HubProfile({ hub }: HubProfileProps) {
                                     Aktivasi operasional Hub memerlukan pendaftaran profil dan verifikasi Admin. Silakan hubungi Admin untuk mendaftarkan Hub Anda; halaman ini akan menampilkan detail profil setelah Hub dibuat.
                                 </p>
                             </div>
+
                         </div>
                     </section>
                 ) : (
@@ -62,6 +89,7 @@ export default function HubProfile({ hub }: HubProfileProps) {
                                     Pengurus: {hub.leader_name}
                                 </p>
                             </div>
+
                             <span
                                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
                                     hub.is_verified
@@ -112,6 +140,28 @@ export default function HubProfile({ hub }: HubProfileProps) {
                                         {errors.address_text}
                                     </p>
                                 )}
+                            </div>
+
+                            <div className="space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h3 className="text-xs font-medium text-gray-700">Koordinat Lokasi Hub (opsional)</h3>
+                                    <button type="button" onClick={useCurrentLocation} className="inline-flex items-center gap-1.5 rounded-md border border-[#D1D5DB] px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                                        <MapPin className="h-3.5 w-3.5" /> Ambil Lokasi Saat Ini
+                                    </button>
+                                </div>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <label htmlFor="latitude" className="block text-xs text-gray-600">Latitude</label>
+                                        <input id="latitude" type="number" step="any" min={-90} max={90} value={data.latitude} onChange={(event) => setData('latitude', event.target.value)} className="mt-1 block h-10 w-full rounded-lg border border-[#D1D5DB] px-3 text-sm" />
+                                        {errors.latitude && <p className="mt-1 text-xs text-red-600">{errors.latitude}</p>}
+                                    </div>
+                                    <div>
+                                        <label htmlFor="longitude" className="block text-xs text-gray-600">Longitude</label>
+                                        <input id="longitude" type="number" step="any" min={-180} max={180} value={data.longitude} onChange={(event) => setData('longitude', event.target.value)} className="mt-1 block h-10 w-full rounded-lg border border-[#D1D5DB] px-3 text-sm" />
+                                        {errors.longitude && <p className="mt-1 text-xs text-red-600">{errors.longitude}</p>}
+                                    </div>
+                                </div>
+                                {locationError && <p className="text-xs text-amber-700">{locationError}</p>}
                             </div>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

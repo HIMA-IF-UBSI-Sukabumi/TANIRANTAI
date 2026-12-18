@@ -1,12 +1,14 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Check, Lock, ShieldCheck } from 'lucide-react';
-import { FormEvent } from 'react';
+import { Check, LocateFixed, Lock, ShieldCheck } from 'lucide-react';
+import { FormEvent, useMemo, useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 
 interface HubOption {
     id: string;
     hub_name: string;
     address_text: string;
+    latitude: number | string | null;
+    longitude: number | string | null;
 }
 
 interface PayoutAccountProps {
@@ -15,6 +17,8 @@ interface PayoutAccountProps {
         gapoktan_hub_id: string;
         hub_name: string;
         hub_address: string;
+        hub_latitude: number | string | null;
+        hub_longitude: number | string | null;
         land_area_m2: number;
         commodity_specialty: string;
         bank_code: string;
@@ -34,10 +38,30 @@ const BANK_OPTIONS = [
     { code: 'CIMB', name: 'CIMB Niaga' },
 ];
 
+function distanceInKilometers(
+    latitude: number,
+    longitude: number,
+    targetLatitude: number,
+    targetLongitude: number
+): number {
+    const radians = (degrees: number) => (degrees * Math.PI) / 180;
+    const latitudeDifference = radians(targetLatitude - latitude);
+    const longitudeDifference = radians(targetLongitude - longitude);
+    const haversine =
+        Math.sin(latitudeDifference / 2) ** 2 +
+        Math.cos(radians(latitude)) *
+            Math.cos(radians(targetLatitude)) *
+            Math.sin(longitudeDifference / 2) ** 2;
+
+    return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
 export default function PayoutAccount({
     farmerProfile,
     hubs,
 }: PayoutAccountProps) {
+    const [farmerLocation, setFarmerLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+    const [locationError, setLocationError] = useState('');
     const { data, setData, put, processing, errors, recentlySuccessful } =
         useForm({
             gapoktan_hub_id:
@@ -48,6 +72,42 @@ export default function PayoutAccount({
             land_area_m2: farmerProfile?.land_area_m2 ?? 1000,
             commodity_specialty: farmerProfile?.commodity_specialty ?? '',
         });
+
+    const selectedHub = useMemo(
+        () => hubs.find((hub) => hub.id === (farmerProfile?.gapoktan_hub_id ?? data.gapoktan_hub_id)),
+        [data.gapoktan_hub_id, farmerProfile?.gapoktan_hub_id, hubs]
+    );
+
+    const getDistance = (latitude: number | string | null, longitude: number | string | null) => {
+        if (!farmerLocation || latitude === null || longitude === null) {
+            return null;
+        }
+
+        return distanceInKilometers(
+            farmerLocation.latitude,
+            farmerLocation.longitude,
+            Number(latitude),
+            Number(longitude)
+        );
+    };
+
+    const useCurrentLocation = () => {
+        setLocationError('');
+        if (!navigator.geolocation) {
+            setLocationError('Browser tidak mendukung pengambilan lokasi.');
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            ({ coords }) => setFarmerLocation({ latitude: coords.latitude, longitude: coords.longitude }),
+            () => setLocationError('Lokasi tidak dapat diambil. Periksa izin lokasi browser.'),
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    };
+
+    const selectedHubDistance = selectedHub
+        ? getDistance(selectedHub.latitude, selectedHub.longitude)
+        : getDistance(farmerProfile?.hub_latitude ?? null, farmerProfile?.hub_longitude ?? null);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -195,6 +255,11 @@ export default function PayoutAccount({
                                     )}
                                 </div>
 
+                                <button type="button" onClick={useCurrentLocation} className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-[#D1D5DB] px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                                    <LocateFixed className="h-3.5 w-3.5" /> Gunakan Lokasi Saat Ini
+                                </button>
+                                {locationError && <p className="mt-1 text-xs text-amber-700">{locationError}</p>}
+
                                 {farmerProfile ? (
                                     <div className="mt-1.5 relative">
                                         <input
@@ -205,7 +270,7 @@ export default function PayoutAccount({
                                         />
                                         <Lock className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2" />
                                         <p className="mt-1 text-xs text-gray-500">
-                                            {farmerProfile.hub_address}
+                                            {farmerProfile.hub_address}{selectedHubDistance !== null ? ` · ±${selectedHubDistance.toFixed(1)} km` : ''}
                                         </p>
                                     </div>
                                 ) : (
@@ -223,10 +288,15 @@ export default function PayoutAccount({
                                     >
                                         {hubs.map((hub) => (
                                             <option key={hub.id} value={hub.id}>
-                                                {hub.hub_name} — {hub.address_text}
+                                                {hub.hub_name} — {hub.address_text}{getDistance(hub.latitude, hub.longitude) !== null ? ` · ±${getDistance(hub.latitude, hub.longitude)?.toFixed(1)} km` : ''}
                                             </option>
                                         ))}
                                     </select>
+                                )}
+                                {!farmerProfile && selectedHub && (
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        {selectedHub.address_text}{selectedHubDistance !== null ? ` · ±${selectedHubDistance.toFixed(1)} km` : ''}
+                                    </p>
                                 )}
                                 {errors.gapoktan_hub_id && (
                                     <p className="mt-1 text-xs text-red-600">

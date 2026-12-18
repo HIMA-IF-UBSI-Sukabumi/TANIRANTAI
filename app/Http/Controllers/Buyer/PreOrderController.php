@@ -22,6 +22,7 @@ class PreOrderController extends Controller
         $query = HarvestListing::query()
             ->with(['farmerProfile.user', 'gapoktanHub'])
             ->where('status', 'ACTIVE')
+            ->whereDate('estimated_harvest_date', '>=', today())
             ->where('remaining_stock_kg', '>', 0);
 
         $commodity = $request->string('commodity')->trim()->toString();
@@ -73,9 +74,15 @@ class PreOrderController extends Controller
             $quantity = round((float) $validated['quantity_kg'], 2);
             $remainingStock = round((float) $listing->remaining_stock_kg, 2);
 
-            if ($listing->status !== 'ACTIVE' || $quantity > $remainingStock) {
+            if (
+                $listing->status !== 'ACTIVE'
+                || $listing->estimated_harvest_date->lt(today())
+                || $quantity > $remainingStock
+            ) {
                 throw ValidationException::withMessages([
-                    'quantity_kg' => 'Stok panen tidak mencukupi untuk jumlah yang diminta.',
+                    'quantity_kg' => $listing->estimated_harvest_date->lt(today())
+                        ? 'Jadwal panen ini sudah lewat dan tidak dapat dipesan.'
+                        : 'Stok panen tidak mencukupi untuk jumlah yang diminta.',
                 ]);
             }
 
