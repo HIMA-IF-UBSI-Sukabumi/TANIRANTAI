@@ -319,16 +319,19 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                                                 <VerificationBadge status={hub.verification_status} />
                                             </td>
                                             <td className="min-w-64 space-y-2 px-5 py-4">
-                                                <input
-                                                    aria-label={`Catatan penolakan ${hub.hub_name}`}
-                                                    value={verificationNotes[hub.id] ?? ''}
-                                                    onChange={(event) => setVerificationNotes({
-                                                        ...verificationNotes,
-                                                        [hub.id]: event.target.value,
-                                                    })}
-                                                    placeholder="Catatan penolakan (opsional)"
-                                                    className="h-9 w-full rounded-md border border-[#D1D5DB] px-2 text-xs"
-                                                />
+                                                {(hub.verification_status === 'pending' ||
+                                                    hub.verification_status === 'approved') && (
+                                                    <input
+                                                        aria-label={`Catatan penonaktifan ${hub.hub_name}`}
+                                                        value={verificationNotes[hub.id] ?? ''}
+                                                        onChange={(event) => setVerificationNotes({
+                                                            ...verificationNotes,
+                                                            [hub.id]: event.target.value,
+                                                        })}
+                                                        placeholder="Catatan penolakan (opsional)"
+                                                        className="h-9 w-full rounded-md border border-[#D1D5DB] px-2 text-xs"
+                                                    />
+                                                )}
                                                 <div className="flex justify-end gap-2">
                                                     <button
                                                         type="button"
@@ -337,22 +340,30 @@ export default function HubVerification({ hubs }: HubVerificationProps) {
                                                     >
                                                         Lihat Detail
                                                     </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={processingId === hub.id}
-                                                        onClick={() => reviewHub(hub.id, 'reject')}
-                                                        className="rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-                                                    >
-                                                        Tolak
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={processingId === hub.id}
-                                                        onClick={() => reviewHub(hub.id, 'approve')}
-                                                        className="rounded-md bg-[#15803D] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#166534] disabled:opacity-50"
-                                                    >
-                                                        {processingId === hub.id ? 'Memproses...' : 'Verifikasi'}
-                                                    </button>
+                                                    {hub.verification_status !== 'rejected' && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={processingId === hub.id}
+                                                            onClick={() => reviewHub(hub.id, 'reject')}
+                                                            className="rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                                        >
+                                                            {hub.verification_status === 'approved' ? 'Nonaktifkan' : 'Tolak'}
+                                                        </button>
+                                                    )}
+                                                    {hub.verification_status !== 'approved' && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={processingId === hub.id}
+                                                            onClick={() => reviewHub(hub.id, 'approve')}
+                                                            className="rounded-md bg-[#15803D] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#166534] disabled:opacity-50"
+                                                        >
+                                                            {processingId === hub.id
+                                                                ? 'Memproses...'
+                                                                : hub.verification_status === 'rejected'
+                                                                  ? 'Aktifkan / Verifikasi'
+                                                                  : 'Verifikasi'}
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
