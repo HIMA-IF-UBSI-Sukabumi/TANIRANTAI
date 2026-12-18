@@ -6,13 +6,14 @@ use App\Models\EscrowAndPayoutLedger;
 use App\Models\PreOrder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
 class XenditService
 {
     /** @return array{invoice_id: string, invoice_url: string} */
-    public function createInvoice(string $externalId, int $amount, string $payerEmail, string $description): array
+    public function createInvoice(string $externalId, int $amount, string $payerEmail, string $description, string $successRedirectUrl): array
     {
         $apiKey = config('services.xendit.secret_key');
 
@@ -27,6 +28,7 @@ class XenditService
                 'amount' => $amount,
                 'payer_email' => $payerEmail,
                 'description' => $description,
+                'success_redirect_url' => $successRedirectUrl,
             ])
             ->throw()
             ->json();
@@ -146,7 +148,7 @@ class XenditService
         }
     }
 
-    public function refundToOriginalPayment(PreOrder $order, string $amount, string $idempotencyKey): string
+    public function createRefund(PreOrder $order, string $amount, string $idempotencyKey): string
     {
         $apiKey = config('services.xendit.secret_key');
 
@@ -167,14 +169,32 @@ class XenditService
                 'invoice_id' => $order->xendit_invoice_id,
                 'amount' => (int) round((float) $amount),
                 'reason' => 'REQUESTED_BY_CUSTOMER',
-            ])
-            ->throw()
-            ->json();
+            ]);
 
-        if (! is_array($response) || ! isset($response['id'])) {
+        $responseData = $response->json();
+
+        if (
+            $response->status() === 400
+            && is_array($responseData)
+            && ($responseData['error_code'] ?? null) === 'REFUND_NOT_SUPPORTED'
+        ) {
+            $manualRefundReference = 'manual-refund-'.$order->order_code;
+
+            Log::warning('Xendit payment channel does not support automatic refunds.', [
+                'order_code' => $order->order_code,
+                'refund_reference' => $manualRefundReference,
+                'error_code' => 'REFUND_NOT_SUPPORTED',
+            ]);
+
+            return $manualRefundReference;
+        }
+
+        $response->throw();
+
+        if (! is_array($responseData) || ! isset($responseData['id'])) {
             throw new RuntimeException('Xendit returned an incomplete refund response.');
         }
 
-        return (string) $response['id'];
+        return (string) $responseData['id'];
     }
 }

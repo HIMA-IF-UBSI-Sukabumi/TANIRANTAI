@@ -208,6 +208,36 @@ export default function OrderDetail({ order }: OrderDetailProps) {
                     <StatusBadge status={order.status} variant="order" size="md" />
                 </div>
 
+                {order.status === 'PENDING_PAYMENT' && (
+                    <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+                        <p className="text-sm text-amber-900">Pesanan belum dibayar. Kuota panen masih ditahan untuk pesanan ini.</p>
+                        <div className="flex flex-wrap gap-2">
+                            {order.xendit_payment_url && (
+                                <a href={order.xendit_payment_url} target="_blank" rel="noopener noreferrer" className="rounded-md bg-[#15803D] px-3 py-2 text-xs font-medium text-white hover:bg-[#166534]">
+                                    Lanjut Bayar via Xendit
+                                </a>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (window.confirm('Batalkan pre-order ini? Kuota panen akan dikembalikan dan pesanan yang sudah dibatalkan tidak dapat dilanjutkan.')) {
+                                        router.post(`/buyer/orders/${order.id}/cancel`, {}, { preserveScroll: true });
+                                    }
+                                }}
+                                className="rounded-md border border-red-300 bg-white px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50"
+                            >
+                                Batalkan Pre-Order
+                            </button>
+                        </div>
+                    </section>
+                )}
+
+                {order.status !== 'PENDING_PAYMENT' && order.status !== 'CANCELLED' && (
+                    <p className="rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+                        Pesanan yang sudah dibayar dilindungi escrow dan hanya dapat ditangani melalui proses sengketa.
+                    </p>
+                )}
+
                 {/* 1. 6-Stage Supply Chain Stepper */}
                 <section className="bg-white border border-[#E5E7EB] rounded-lg p-6">
                     <div className="flex items-center justify-between mb-6">

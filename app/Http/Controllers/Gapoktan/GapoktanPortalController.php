@@ -160,7 +160,7 @@ class GapoktanPortalController extends Controller
         $ledgers = EscrowAndPayoutLedger::query()
             ->where('recipient_user_id', $user->getKey())
             ->where('recipient_type', 'GAPOKTAN')
-            ->with(['preOrder.harvestListing'])
+            ->with(['preOrder.harvestListing', 'preOrder.dispute'])
             ->latest()
             ->get();
 
@@ -172,16 +172,29 @@ class GapoktanPortalController extends Controller
             ->whereIn('payout_status', ['HELD_IN_ESCROW', 'PROCESSING'])
             ->sum('amount');
 
-        $payouts = $ledgers->map(fn (EscrowAndPayoutLedger $ledger) => [
-            'id' => $ledger->id,
-            'order_code' => $ledger->preOrder?->order_code ?? '-',
-            'commodity_name' => $ledger->preOrder?->harvestListing?->commodity_name ?? '-',
-            'quantity_kg' => (float) ($ledger->preOrder?->quantity_kg ?? 0),
-            'amount' => (float) $ledger->amount,
-            'payout_status' => $ledger->payout_status,
-            'xendit_disbursement_id' => $ledger->xendit_disbursement_id,
-            'disbursed_at' => $ledger->disbursed_at?->toIso8601String(),
-        ])->values();
+        $payouts = $ledgers->map(function (EscrowAndPayoutLedger $ledger) use ($hub): array {
+            $grossAmount = (float) ($ledger->preOrder?->total_hub_fee ?? $ledger->amount);
+            $netAmount = (float) $ledger->amount;
+            $dispute = $ledger->preOrder?->dispute;
+
+            return [
+                'id' => $ledger->id,
+                'order_code' => $ledger->preOrder?->order_code ?? '-',
+                'commodity_name' => $ledger->preOrder?->harvestListing?->commodity_name ?? '-',
+                'quantity_kg' => (float) ($ledger->preOrder?->quantity_kg ?? 0),
+                'amount' => $netAmount,
+                'gross_amount' => $grossAmount,
+                'refund_deduction' => max(0, $grossAmount - $netAmount),
+                'dispute_reason' => $dispute?->reason_category,
+                'dispute_note' => $dispute?->admin_notes ?: $dispute?->description,
+                'payout_status' => $ledger->payout_status,
+                'bank_label' => $hub
+                    ? $hub->bank_code.' •••• '.substr($hub->bank_account_number, -4)
+                    : '-',
+                'xendit_disbursement_id' => $ledger->xendit_disbursement_id,
+                'disbursed_at' => ($ledger->disbursed_at ?? $ledger->created_at)?->toIso8601String(),
+            ];
+        })->values();
 
         return Inertia::render('Gapoktan/CommissionReport', [
             'summary' => [

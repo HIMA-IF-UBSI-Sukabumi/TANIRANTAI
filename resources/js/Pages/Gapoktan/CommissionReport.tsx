@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
+import { Fragment, useState } from 'react';
 import StatusBadge from '@/Components/StatusBadge';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { PayoutStatus } from '@/types';
@@ -10,7 +11,12 @@ export interface CommissionPayoutItem {
     commodity_name: string;
     quantity_kg: number;
     amount: number;
+    gross_amount: number;
+    refund_deduction: number;
+    dispute_reason: string | null;
+    dispute_note: string | null;
     payout_status: PayoutStatus;
+    bank_label: string;
     xendit_disbursement_id: string | null;
     disbursed_at: string | null;
 }
@@ -51,6 +57,7 @@ export default function CommissionReport({
     const activeSummary = summary;
     const payoutList = payouts;
     const isHealthyDisputeRate = activeSummary.dispute_rate < 2.0;
+    const [expandedPayoutId, setExpandedPayoutId] = useState<string | null>(null);
 
     return (
         <AuthenticatedLayout title="Laporan Komisi Hub (10%)">
@@ -152,10 +159,14 @@ export default function CommissionReport({
                                         <th className="py-3 px-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500 text-center">
                                             Status
                                         </th>
+                                        <th className="py-3 px-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500 text-center">
+                                            Detail
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-[#E5E7EB]">
                                     {payoutList.map((row) => (
+                                        <Fragment key={row.id}>
                                         <tr
                                             key={row.id}
                                             className="hover:bg-[#F9FAFB] transition-colors"
@@ -191,7 +202,29 @@ export default function CommissionReport({
                                                     variant="payout"
                                                 />
                                             </td>
+                                            <td className="py-3.5 px-5 text-center whitespace-nowrap">
+                                                <button type="button" onClick={() => setExpandedPayoutId(expandedPayoutId === row.id ? null : row.id)} className="text-xs font-medium text-[#15803D] hover:underline">
+                                                    {expandedPayoutId === row.id ? 'Tutup Detail' : 'Lihat Detail'}
+                                                </button>
+                                            </td>
                                         </tr>
+                                        {expandedPayoutId === row.id && (
+                                            <tr key={`${row.id}-detail`}>
+                                                <td colSpan={7} className="bg-[#F9FAFB] px-5 py-4">
+                                                    <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                                                        <div><span className="text-gray-500">Nominal bruto</span><p className="mt-1 font-semibold text-gray-900">{formatRupiah(row.gross_amount)}</p></div>
+                                                        <div><span className="text-gray-500">Potongan refund</span><p className="mt-1 font-semibold text-gray-900">{formatRupiah(row.refund_deduction)}</p></div>
+                                                        <div><span className="text-gray-500">Nominal bersih</span><p className="mt-1 font-semibold text-gray-900">{formatRupiah(row.amount)}</p></div>
+                                                        <div><span className="text-gray-500">Status payout</span><p className="mt-1 font-semibold text-gray-900">{row.payout_status}</p></div>
+                                                        <div><span className="text-gray-500">Rekening tujuan</span><p className="mt-1 font-semibold text-gray-900">{row.bank_label}</p></div>
+                                                        <div><span className="text-gray-500">ID Xendit</span><p className="mt-1 break-all font-mono text-gray-900">{row.xendit_disbursement_id ?? '—'}</p></div>
+                                                        <div><span className="text-gray-500">Waktu</span><p className="mt-1 font-semibold text-gray-900">{formatDateTimeId(row.disbursed_at)}</p></div>
+                                                        {row.refund_deduction > 0 && <div className="sm:col-span-2"><span className="text-gray-500">Alasan / catatan sengketa{row.dispute_reason ? ` (${row.dispute_reason})` : ''}</span><p className="mt-1 text-gray-900">{row.dispute_note ?? 'Refund dispute diterapkan pada alokasi payout.'}</p></div>}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        )}
+                                        </Fragment>
                                     ))}
                                 </tbody>
                             </table>

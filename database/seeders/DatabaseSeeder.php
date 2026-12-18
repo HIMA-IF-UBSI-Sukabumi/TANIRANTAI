@@ -293,10 +293,15 @@ class DatabaseSeeder extends Seeder
      */
     private function seedOrders(User $admin, array $hubs, array $farmers, array $buyers, array $listings): void
     {
+        PreOrder::query()
+            ->where('order_code', 'TR-20261202-0002')
+            ->where('status', 'PENDING_PAYMENT')
+            ->where('xendit_payment_url', 'like', 'https://checkout-staging.xendit.co/%')
+            ->delete();
+
         // [kode, listing, buyer, qty kg, status]
         $orders = [
             ['0001', 'tomat', 'kopi', 150, 'PRE_ORDERED'],
-            ['0002', 'cabai', 'kopi', 50, 'PENDING_PAYMENT'],
             ['0003', 'buncis', 'sedap', 60, 'HARVESTED'],
             ['0004', 'tomat', 'berkah', 100, 'QC_VERIFIED'],
             ['0005', 'kentang', 'sedap', 200, 'IN_TRANSIT'],   // Grade A (185 kg) < pesanan (200 kg)

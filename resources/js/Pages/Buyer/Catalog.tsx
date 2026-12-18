@@ -152,7 +152,28 @@ export default function Catalog({ listings, filters }: CatalogProps) {
 
     const submitCheckout = (e: FormEvent) => {
         e.preventDefault();
-        checkoutForm.post('/buyer/pre-orders');
+        const paymentWindow = window.open('about:blank', '_blank');
+
+        checkoutForm.post('/buyer/pre-orders', {
+            onSuccess: (page) => {
+                const flash = page.props.flash as { payment_url?: string };
+                const paymentUrl = flash.payment_url;
+
+                if (!paymentUrl) {
+                    paymentWindow?.close();
+                    return;
+                }
+
+                if (paymentWindow) {
+                    paymentWindow.opener = null;
+                    paymentWindow.location.href = paymentUrl;
+                    return;
+                }
+
+                window.location.assign(paymentUrl);
+            },
+            onError: () => paymentWindow?.close(),
+        });
     };
 
     return (

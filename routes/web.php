@@ -67,6 +67,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 Route::middleware(['auth', 'role:buyer'])->prefix('buyer')->name('buyer.')->group(function () {
     Route::get('/catalog', [PreOrderController::class, 'catalog'])->name('catalog');
     Route::post('/pre-orders', [PreOrderController::class, 'store'])->name('pre-orders.store');
+    Route::post('/orders/{order}/cancel', [PreOrderController::class, 'cancel'])->name('orders.cancel');
     Route::post('/orders/{order}/confirm', [OrderConfirmationController::class, 'confirm'])->name('orders.confirm');
     Route::post('/orders/{order}/dispute', [DisputeController::class, 'store'])->name('orders.dispute');
     Route::get('/orders', [BuyerPortalController::class, 'orders'])->name('orders');

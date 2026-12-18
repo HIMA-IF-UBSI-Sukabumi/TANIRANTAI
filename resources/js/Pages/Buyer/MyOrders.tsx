@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { ExternalLink, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import StatusBadge from '@/Components/StatusBadge';
@@ -193,10 +193,24 @@ export default function MyOrders({ orders }: MyOrdersProps) {
                                                                 rel="noopener noreferrer"
                                                                 className="inline-flex items-center gap-1 rounded-md bg-[#15803D] hover:bg-[#166534] px-3 py-1.5 text-xs font-medium text-white transition-colors"
                                                             >
-                                                                Bayar Xendit
+                                                                Lanjut Bayar via Xendit
                                                                 <ExternalLink className="w-3 h-3" />
                                                             </a>
                                                         )}
+
+                                                    {order.status === 'PENDING_PAYMENT' && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                if (window.confirm('Batalkan pre-order ini? Kuota panen akan dikembalikan dan pesanan yang sudah dibatalkan tidak dapat dilanjutkan.')) {
+                                                                    router.post(`/buyer/orders/${order.id}/cancel`, {}, { preserveScroll: true });
+                                                                }
+                                                            }}
+                                                            className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                                                        >
+                                                            Batalkan
+                                                        </button>
+                                                    )}
 
                                                     <Link
                                                         href={`/buyer/orders/${order.id}`}

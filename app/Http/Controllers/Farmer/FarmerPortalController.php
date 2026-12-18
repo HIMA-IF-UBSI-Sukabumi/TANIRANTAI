@@ -88,19 +88,36 @@ class FarmerPortalController extends Controller
 
     public function payouts(Request $request): Response
     {
+        $farmerProfile = $request->user()->farmerProfile;
+        $bankLabel = $farmerProfile
+            ? $farmerProfile->bank_code.' •••• '.substr($farmerProfile->bank_account_number, -4)
+            : '-';
+
         $payouts = EscrowAndPayoutLedger::query()
             ->where('recipient_user_id', $request->user()->getKey())
             ->where('recipient_type', 'FARMER')
-            ->with('preOrder:id,order_code')
+            ->with(['preOrder:id,order_code,total_farmer_amount', 'preOrder.dispute'])
             ->latest()
             ->paginate(15)
-            ->through(fn (EscrowAndPayoutLedger $ledger) => [
-                'id' => $ledger->id,
-                'order_code' => $ledger->preOrder?->order_code ?? '-',
-                'amount' => (float) $ledger->amount,
-                'payout_status' => $ledger->payout_status,
-                'date' => ($ledger->disbursed_at ?? $ledger->created_at)?->toIso8601String(),
-            ]);
+            ->through(function (EscrowAndPayoutLedger $ledger) use ($bankLabel): array {
+                $grossAmount = (float) ($ledger->preOrder?->total_farmer_amount ?? $ledger->amount);
+                $netAmount = (float) $ledger->amount;
+                $dispute = $ledger->preOrder?->dispute;
+
+                return [
+                    'id' => $ledger->id,
+                    'order_code' => $ledger->preOrder?->order_code ?? '-',
+                    'amount' => $netAmount,
+                    'gross_amount' => $grossAmount,
+                    'refund_deduction' => max(0, $grossAmount - $netAmount),
+                    'dispute_reason' => $dispute?->reason_category,
+                    'dispute_note' => $dispute?->admin_notes ?: $dispute?->description,
+                    'payout_status' => $ledger->payout_status,
+                    'bank_label' => $bankLabel,
+                    'xendit_disbursement_id' => $ledger->xendit_disbursement_id,
+                    'date' => ($ledger->disbursed_at ?? $ledger->created_at)?->toIso8601String(),
+                ];
+            });
 
         return Inertia::render('Farmer/PayoutHistory', [
             'payouts' => $payouts,

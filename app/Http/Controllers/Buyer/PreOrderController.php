@@ -7,6 +7,7 @@ use App\Models\BuyerProfile;
 use App\Models\HarvestListing;
 use App\Models\PreOrder;
 use App\Services\XenditService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -117,6 +118,7 @@ class PreOrderController extends Controller
                 (int) round($grandTotal),
                 $request->user()->email,
                 'Pre-order '.$listing->commodity_name.' - '.$quantity.' kg',
+                route('buyer.orders.show', ['order' => $order->getKey()]),
             );
 
             $order->update([
@@ -127,6 +129,46 @@ class PreOrderController extends Controller
             return $order;
         });
 
-        return Inertia::location($order->xendit_payment_url);
+        return back()
+            ->with('success', 'Pre-order berhasil dibuat. Pembayaran Xendit dibuka di tab baru.')
+            ->with('payment_url', $order->xendit_payment_url);
+    }
+
+    public function cancel(Request $request, PreOrder $order): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $order): void {
+            $lockedOrder = PreOrder::query()
+                ->whereKey($order->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_unless(
+                $lockedOrder->buyerProfile()->where('user_id', $request->user()->getKey())->exists(),
+                404,
+            );
+
+            if ($lockedOrder->status !== 'PENDING_PAYMENT') {
+                throw ValidationException::withMessages([
+                    'order' => 'Pesanan yang sudah dibayar dilindungi escrow dan hanya dapat ditangani melalui proses sengketa.',
+                ]);
+            }
+
+            $listing = HarvestListing::query()
+                ->whereKey($lockedOrder->harvest_listing_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $restoredStock = round((float) $listing->remaining_stock_kg + (float) $lockedOrder->quantity_kg, 2);
+            $listing->remaining_stock_kg = number_format($restoredStock, 2, '.', '');
+
+            if ($listing->status === 'FULLY_BOOKED' && $restoredStock > 0) {
+                $listing->status = 'ACTIVE';
+            }
+
+            $listing->save();
+            $lockedOrder->update(['status' => 'CANCELLED']);
+        });
+
+        return back()->with('success', 'Pre-order yang belum dibayar berhasil dibatalkan. Kuota panen telah dikembalikan.');
     }
 }

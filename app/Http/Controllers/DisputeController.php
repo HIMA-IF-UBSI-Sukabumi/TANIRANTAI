@@ -92,7 +92,7 @@ class DisputeController extends Controller
             'admin_notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
-        $dispute = DB::transaction(function () use ($dispute, $validated): Dispute {
+        $dispute = DB::transaction(function () use ($dispute, $validated, $xenditService): Dispute {
             $lockedDispute = Dispute::query()
                 ->whereKey($dispute->getKey())
                 ->lockForUpdate()
@@ -131,6 +131,8 @@ class DisputeController extends Controller
                 );
             }
 
+            $refundReference = null;
+
             if ($validated['decision'] === 'RESOLVED_REFUND') {
                 abort_unless(
                     is_string($order->xendit_invoice_id) && $order->xendit_invoice_id !== '',
@@ -150,6 +152,12 @@ class DisputeController extends Controller
                         'refund_amount_buyer' => 'Nominal refund tidak boleh melebihi total escrow Petani dan Hub.',
                     ]);
                 }
+
+                $refundReference = $xenditService->createRefund(
+                    $order,
+                    number_format($refundAmountCents / 100, 2, '.', ''),
+                    $lockedDispute->getKey(),
+                );
 
                 $farmerRefundCents = (int) round(
                     $refundAmountCents * ($farmerAmountCents / $availableAmountCents),
@@ -171,6 +179,10 @@ class DisputeController extends Controller
                     : '0.00',
                 'admin_notes' => $validated['admin_notes'] ?? null,
                 'resolved_at' => now(),
+                'xendit_refund_id' => $refundReference,
+                'xendit_refund_status' => $refundReference === null
+                    ? null
+                    : (str_starts_with($refundReference, 'manual-refund-') ? 'MANUAL_REQUIRED' : 'PENDING'),
             ]);
             $order->update([
                 'status' => 'COMPLETED',
@@ -183,19 +195,6 @@ class DisputeController extends Controller
             return $lockedDispute->load('preOrder.harvestListing.gapoktanHub');
         });
 
-        if ($dispute->status === 'RESOLVED_REFUND' && $dispute->xendit_refund_id === null) {
-            $refundId = $xenditService->refundToOriginalPayment(
-                $dispute->preOrder,
-                $dispute->refund_amount_buyer,
-                $dispute->getKey(),
-            );
-
-            $dispute->update([
-                'xendit_refund_id' => $refundId,
-                'xendit_refund_status' => 'PENDING',
-            ]);
-        }
-
         if ($dispute->status === 'RESOLVED_REJECTED') {
             $xenditService->disburseToFarmerAndHub($dispute->preOrder);
         }
@@ -203,7 +202,9 @@ class DisputeController extends Controller
         return back()->with(
             'success',
             $dispute->status === 'RESOLVED_REFUND'
-                ? 'Permintaan refund berhasil diajukan ke Xendit. Sisa escrow akan dicairkan setelah refund berhasil.'
+                ? (str_starts_with((string) $dispute->xendit_refund_id, 'manual-refund-')
+                    ? 'Refund tercatat untuk penyelesaian manual/sandbox karena kanal pembayaran ini tidak mendukung refund otomatis. Dana tidak dicairkan sampai refund diselesaikan.'
+                    : 'Permintaan refund berhasil diajukan ke Xendit. Sisa escrow akan dicairkan setelah refund berhasil.')
                 : 'Komplain berhasil ditolak. Pesanan diselesaikan dan pencairan dana Petani serta Hub telah diproses.',
         );
     }
