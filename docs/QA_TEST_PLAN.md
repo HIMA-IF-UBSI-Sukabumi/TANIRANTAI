@@ -4,13 +4,13 @@ Dokumen matriks pengujian end-to-end untuk issue **QA-04 (#20)**. Dijalankan pad
 
 ## 1. Cakupan
 
-Platform pre-order pertanian B2B dengan empat role: `admin`, `buyer`, `farmer`, `gapoktan_admin`. Alur uang melewati escrow Xendit sampai dana dicairkan ke petani, hub, dan platform.
+Platform pre-order pertanian B2B dengan empat role aplikasi: `admin`, `buyer`, `farmer`, `gapoktan_admin`. Registrasi publik tersedia untuk buyer, farmer, dan gapoktan; admin login internal. Alur uang melewati escrow Xendit sampai dana dicairkan ke petani dan hub.
 
 Tiga kelompok pengujian:
 
 1. **RBAC** — akses lintas role pada `/admin`, `/buyer`, `/farmer`, `/gapoktan`.
 2. **Happy path** — dari petani membuat listing sampai dana cair lewat scheduler 12 jam.
-3. **Edge case** — kuota checkout, Grade A kurang dari pesanan, dispute di bawah 12 jam, auto-suspend hub.
+3. **Edge case** — batas kuota checkout, pembatalan hanya sebelum bayar, QC per order, dispute dalam 12 jam, auto-unverify Hub.
 
 ## 2. Persiapan
 
@@ -108,10 +108,10 @@ Alur lengkap: petani membuat listing, buyer checkout dan membayar, petani setor,
 |---|---|---|---|---|---|
 | HP-01 | Petani | Login `petani@tanirantai.id`, buat listing (`POST /farmer/listings`) | Listing berstatus `ACTIVE`, `remaining_stock_kg` sama dengan total, harga B2B = harga petani + fee hub + fee platform | Ada | TODO |
 | HP-02 | Buyer | Login `buyer@tanirantai.id`, buka `/buyer/catalog` | Listing `ACTIVE` dengan stok > 0 tampil; pencarian komoditas, petani, dan hub berfungsi | Ada | TODO |
-| HP-03 | Buyer | Checkout (`POST /buyer/pre-orders`) dengan jumlah ≤ stok | Order `PENDING_PAYMENT`, invoice Xendit dibuat, stok listing berkurang, total = petani + hub + platform | Ada | TODO |
+| HP-03 | Buyer | Buat beberapa pre-order (`POST /buyer/pre-orders`) dari listing aktif dengan jumlah ≤ stok | Tiap order berstatus `PENDING_PAYMENT`, invoice dibuat, stok listing berkurang per order; tombol lanjut bayar membuka invoice di tab baru | Ada | TODO |
 | HP-04 | Sistem | Callback Xendit `PAID` ke `POST /api/webhooks/xendit` dengan token valid | Order menjadi `PRE_ORDERED`, 3 ledger (`FARMER`, `GAPOKTAN`, `PLATFORM_FEE`) berstatus `HELD_IN_ESCROW` | Ada | TODO |
 | HP-05 | Petani | `POST /farmer/orders/{order}/mark-harvested` | Order menjadi `HARVESTED` | Ada | TODO |
-| HP-06 | Hub | `POST /gapoktan/orders/{order}/qc` dengan Grade A ≥ jumlah pesanan dan foto timbangan | `HubQcReport` tersimpan, order menjadi `QC_VERIFIED` | Ada | TODO |
+| HP-06 | Hub | `POST /gapoktan/orders/{order}/qc` dengan berat batch untuk order tersebut dan foto inspeksi | `HubQcReport` tersimpan untuk order itu (bukan total kuota listing), order menjadi `QC_VERIFIED` | Ada | TODO |
 | HP-07 | Hub | `POST /gapoktan/orders/{order}/in-transit` | Order menjadi `IN_TRANSIT` | Ada | TODO |
 | HP-08 | Hub | `POST /gapoktan/orders/{order}/deliver` dengan kurir, penerima, GPS, foto POD | `DeliveryProof` tersimpan, order `DELIVERED`, `delivered_at` terisi | Ada | TODO |
 | HP-09 | Buyer | `POST /buyer/orders/{order}/confirm` pada order `DELIVERED` | Order `COMPLETED`, `completed_at` terisi; escrow Petani dan Hub dicairkan lewat Xendit (ledger `COMPLETED` dengan `xendit_disbursement_id`) | Ada | TODO |
@@ -130,6 +130,8 @@ Tip menguji HP-10 tanpa menunggu 12 jam: ubah `delivered_at` order uji menjadi 1
 | ID | Skenario | Langkah | Hasil yang diharapkan | Fitur | Status |
 |---|---|---|---|---|---|
 | EC-01 | Checkout melebihi kuota | Buyer checkout Tomat Servo (stok 350 kg) dengan 351 kg | Ditolak dengan pesan stok tidak mencukupi pada `quantity_kg`; order tidak dibuat; stok tidak berubah | Ada | TODO |
+| EC-28 | Buyer membatalkan order setelah bayar | Buyer membatalkan order `PRE_ORDERED` | Ditolak; order berbayar tidak dapat dibatalkan sepihak dan dilanjutkan ke fulfillment/sengketa | Ada | TODO |
+| EC-29 | Kanal pembayaran invoice | Buat invoice Xendit untuk checkout | Hanya kanal `QRIS`, `DANA`, `GOPAY`, `SHOPEEPAY`, `CARDS` tersedia | Ada | TODO |
 | EC-02 | Checkout listing penuh | Buyer checkout Kubis Hijau (`FULLY_BOOKED`, stok 0) | Ditolak; tidak ada order baru | Ada | TODO |
 | EC-03 | Checkout menghabiskan stok | Buyer checkout tepat sebesar sisa stok | Order dibuat, stok menjadi 0, listing berubah `FULLY_BOOKED` | Ada | TODO |
 | EC-04 | Grade A kurang dari pesanan saat QC | Hub QC order 100 kg dengan Grade A 90 kg | Ditolak dengan pesan pada `grade_a_weight_kg`; `HubQcReport` tidak dibuat; status order tidak berubah | Ada | TODO |
@@ -143,8 +145,8 @@ Tip menguji HP-10 tanpa menunggu 12 jam: ubah `delivered_at` order uji menjadi 1
 | EC-12 | Dispute di bawah 12 jam | Buyer mengajukan dispute (kategori, deskripsi, foto bukti) pada order `DELIVERED` yang dikirim 3 jam lalu (`0006`) | Dispute `PENDING_REVIEW` dibuat, order menjadi `DISPUTED`, dana tetap `HELD_IN_ESCROW` | Ada | TODO |
 | EC-13 | Dispute lewat 12 jam | Buyer mengajukan dispute pada order `DELIVERED` yang dikirim lebih dari 12 jam lalu, atau pada order `COMPLETED` (`0007`) | Respons 409 (jendela 12 jam berakhir atau order tidak dapat disengketakan); tidak ada dispute baru | Ada | TODO |
 | EC-14 | Auto-release mengabaikan order sengketa | Jalankan `escrow:auto-release` saat ada order `DISPUTED` (`0008`) | Order `DISPUTED` tidak dicairkan; ledger tetap `HELD_IN_ESCROW` | Ada | TODO |
-| EC-15 | Auto-suspend hub | Admin memutuskan `RESOLVED_REFUND` sehingga `dispute_rate` hub (sengketa refund dibagi order terkirim, dalam persen) melebihi 5%. Contoh: 1 refund dari 19 order terkirim = 5,26% | `is_verified` hub otomatis menjadi false; `dispute_rate` terisi hasil hitung ulang. Angka seeder 4,20 akan tertimpa hasil hitung data order sebenarnya | Ada | TODO |
-| EC-16 | Hub di bawah ambang | Sengketa refund diputuskan, `dispute_rate` hub tetap 5% atau kurang. Contoh: 1 refund dari 20 order terkirim = 5,00% | Hub tetap `is_verified` | Ada | TODO |
+| EC-15 | Auto-unverify hub | Admin memutuskan `RESOLVED_REFUND` sehingga `round((RESOLVED_REFUND disputes / delivered orders) * 100, 2)` melebihi 5.00%. Contoh: 1/19 = 5,26% | Tanpa minimum jumlah order, `is_verified=false` dan `verification_status=pending`; menu operasional terkunci sampai Admin verifikasi ulang | Ada | TODO |
+| EC-16 | Hub pada/bawah ambang | Sengketa refund diputuskan dan `dispute_rate` tetap 5.00% atau kurang. Contoh: 1/20 = 5,00% | Aturan strict `> 5.00%` tidak meng-unverify Hub; sengketa ditolak tidak menambah pembilang, tetapi memicu hitung ulang | Ada | TODO |
 | EC-17 | Dispute ganda | Buyer mengajukan dispute kedua untuk order yang sama | Respons 409; hanya satu dispute tersimpan | Ada | TODO |
 | EC-18 | Dispute tidak valid | Ajukan dispute tanpa foto bukti, atau dengan `reason_category` di luar 4 kategori | Ditolak validasi; order tetap `DELIVERED` | Ada | TODO |
 | EC-19 | Refund melebihi escrow | Admin memutuskan `RESOLVED_REFUND` dengan `refund_amount_buyer` sama atau lebih besar dari total escrow Petani dan Hub | Ditolak validasi pada `refund_amount_buyer`; ledger tidak berubah | Ada | TODO |

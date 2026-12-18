@@ -1,138 +1,95 @@
-# Peran & Alur Kerja TANIRANTAI
+# Peran, Alur, dan Arsitektur Bisnis TANIRANTAI
 
-## Ringkasan Aplikasi
+TANIRANTAI menghubungkan **Pembeli B2B**, **Petani**, dan **Hub Gapoktan** dalam alur pre-order hasil pertanian. Pembayaran buyer ditahan sebagai escrow sampai barang diterima atau sengketa selesai.
 
-TANIRANTAI adalah platform **B2B pre-order hasil pertanian** yang menghubungkan petani, Gapoktan (hub pengumpul), buyer B2B, dan admin dalam satu alur kerja terintegrasi. Platform ini dirancang untuk menyelesaikan masalah rantai pasok hortikultura yang umum: harga tidak transparan, stok tidak pasti, mutu sulit diaudit, dan pembayaran berisiko bagi petani maupun buyer.
+## Stack dan Peran
 
-Masalah yang diselesaikan:
-- **Ketidakpastian pasokan & harga** — petani memublikasikan jadwal panen dan kuota; buyer memesan lebih awal dengan harga B2B yang transparan.
-- **Risiko pembayaran** — dana buyer ditahan sebagai escrow (Xendit) dan baru dicairkan ke petani/hub setelah pengiriman terverifikasi.
-- **Mutu tidak terdokumentasi** — hub melakukan QC (timbangan/grade + foto) sebelum barang dikirim.
-- **Sengketa sulit ditangani** — buyer punya jendela 12 jam setelah serah terima untuk mengajukan sengketa dengan bukti; admin memutuskan refund/penolakan.
-- **Tata kelola hub** — admin memverifikasi hub; hub dengan tingkat sengketa refund > 5% otomatis disuspend.
+- **Backend:** Laravel 12 (PHP 8.5), Inertia.js v2, React 19, TypeScript, Vite, Tailwind CSS v4.
+- **Data:** PostgreSQL; autentikasi berbasis sesi dengan middleware role.
+- **Pembayaran:** Xendit (mode Sandbox untuk demo), untuk invoice, refund, dan disbursement.
+- **Role aplikasi:** `buyer`, `farmer`, `gapoktan_admin`, `admin`. Registrasi publik hanya menyediakan tiga role pertama; admin masuk secara internal.
 
-## Tech Stack
-
-- **Backend:** Laravel 12 (PHP 8.5), route web + Inertia
-- **Frontend:** Inertia.js v2 + React 19 + TypeScript + Vite
-- **Database:** PostgreSQL (UUID primary key pada tabel domain)
-- **Styling:** Tailwind CSS v4
-- **Pembayaran:** Xendit (mode **Sandbox** saat ini, belum production) — invoice, webhook, disbursement, refund
-- **Auth:** session-based (login/register), role-based access middleware
-- **Dev/ops:** Docker Compose, Makefile, `dev.ps1` (Windows), Adminer
-
-## Role Pengguna
-
-| Role | Akses utama | Redirect setelah login |
+| Role | Halaman utama | Tanggung jawab |
 |---|---|---|
-| `admin` | Verifikasi hub, mediasi sengketa, buku besar escrow | `/admin/disputes` |
-| `gapoktan_admin` | Stok masuk, QC, pengiriman/POD, laporan komisi, profil hub | `/gapoktan/stock-incoming` |
-| `farmer` | Dashboard, listing panen, order masuk, konfirmasi panen, rekening payout | `/farmer/dashboard` |
-| `buyer` | Katalog, pre-order/checkout, pesanan, konfirmasi terima, sengketa, riwayat, profil bisnis | `/buyer/catalog` |
+| Admin | `/admin/disputes` | Verifikasi hub, menyelesaikan sengketa, memantau escrow |
+| Hub Gapoktan | `/gapoktan/stock-incoming` | Menerima batch per order, QC, pengiriman/POD, komisi |
+| Petani | `/farmer/dashboard` | Rekening pencairan, kuota panen, konfirmasi setor, payout |
+| Pembeli B2B | `/buyer/catalog` | Profil usaha, pre-order, pembayaran, konfirmasi/pengaduan |
 
-Catatan akses: route diproteksi middleware `auth` + `role:*`. Pengguna yang mengakses area role lain akan diarahkan ke dashboard role-nya sendiri. Registrasi mandiri hanya untuk `buyer`, `farmer`, dan `gapoktan_admin` (role `admin` tidak bisa self-register).
+## Alur Demo End-to-End
 
-## State Machine Order
+### 1. Landing page dan simulasi split-pricing
 
-Status `PreOrder` (implementasi aktual):
+Landing page menjelaskan nilai untuk Pembeli B2B, Petani, dan Gapoktan Hub. Simulator harga interaktif memperlihatkan komponen harga: **harga bersih petani (100%) + komisi sortir/logistik Hub (+10%) + biaya platform dan escrow (+5%) = harga jual B2B**.
 
-`PENDING_PAYMENT` -> `PRE_ORDERED` -> `HARVESTED` -> `QC_VERIFIED` -> `IN_TRANSIT` -> `DELIVERED` -> `COMPLETED`  
-Cabang: `DELIVERED` -> `DISPUTED` -> `COMPLETED` (diputus admin: refund atau ditolak).  
-`CANCELLED` ada sebagai status terminal untuk pembatalan (seed/demo).
+### 2. Registrasi dan onboarding Hub
 
-Penjelasan transisi:
-- `PENDING_PAYMENT` -> `PRE_ORDERED`: webhook Xendit berstatus `PAID` (terverifikasi token) + pembuatan ledger escrow (Farmer, Gapoktan, Platform Fee).
-- `PRE_ORDERED` -> `HARVESTED`: petani konfirmasi panen siap setor.
-- `HARVESTED`/`PRE_ORDERED` -> `QC_VERIFIED`: hub submit laporan QC (foto + grade/berat; Grade A >= qty order).
-- `QC_VERIFIED` -> `IN_TRANSIT`: hub tandai dalam perjalanan.
-- `QC_VERIFIED`/`IN_TRANSIT` -> `DELIVERED`: hub submit POD (foto, penerima, koordinat GPS).
-- `DELIVERED` -> `COMPLETED`: buyer konfirmasi terima, atau auto-release escrow oleh scheduler setelah 12 jam tanpa sengketa.
-- `DELIVERED` -> `DISPUTED`: buyer ajukan sengketa dalam jendela 12 jam (dengan bukti foto).
-- `DISPUTED` -> `COMPLETED`: admin putuskan `RESOLVED_REFUND` (refund ke buyer via Xendit + sisa escrow dicairkan) atau `RESOLVED_REJECTED` (escrow dicairkan penuh).
+Registrasi publik (`/register`) menerima Pembeli B2B, Petani, atau Hub Gapoktan. Admin menggunakan login internal. Setelah mendaftar, Hub baru diarahkan untuk melengkapi profil berupa nama Hub, nama pengurus, alamat, koordinat GPS opsional, serta rekening payout.
 
-## Alur Kerja Lengkap per Role
+Menu operasional **Stok Masuk**, **Inspeksi QC**, **Manajemen Pengiriman**, dan **Laporan Komisi** dilindungi middleware `gapoktan.verified` (EnsureGapokatanVerified). Sebelum Hub disetujui, menu menampilkan modal terkunci yang interaktif; profil Hub tetap dapat dilengkapi.
 
-### 1. Admin (`admin`)
+### 3. Admin memverifikasi Hub
 
-Tujuan: menjaga kepercayaan pasar (hub terverifikasi, sengketa adil, dana escrow terlacak).
+Admin membuka **Verifikasi Hub** (`/admin/hub-verification`) dan memilih **Lihat Detail** untuk meninjau identitas, alamat/tautan koordinat, rekening payout, jumlah petani, status, dan catatan. Admin dapat memilih **Verifikasi**, **Tolak** dengan catatan, atau menonaktifkan Hub yang aktif. Hub yang ditolak/nonaktif dapat diajukan kembali untuk verifikasi.
 
-1. **Login** di `/login` (redirect ke `/admin/disputes`).
-2. **Verifikasi hub** (`/admin/hubs` / `/admin/hub-verification`):
-   - Lihat daftar hub, status verifikasi, data bank, jumlah petani, dan `dispute_rate`.
-   - Klik toggle verifikasi (POST `admin.hubs.toggle-verification`) untuk mengaktifkan/nonaktifkan hub.
-3. **Mediasi sengketa** (`/admin/disputes`):
-   - Tinjau daftar sengketa (order, komoditas, buyer, farmer, hub, nominal, alasan, deskripsi, foto bukti, foto/notes QC).
-   - Putuskan sengketa (POST `admin.disputes.resolve`):
-     - `RESOLVED_REJECTED`: komplain ditolak, order menjadi `COMPLETED`, escrow dicairkan penuh ke petani & hub.
-     - `RESOLVED_REFUND`: isi nominal refund (harus > 0 dan < total escrow farmer+hub). Sistem memotong porsi farmer/hub secara proporsional, memproses refund Xendit ke pembayaran asal, mencairkan sisa escrow, dan menandai order `COMPLETED`.
-   - Sistem menghitung ulang `dispute_rate` hub (persentase sengketa refund / order terkirim). Jika `dispute_rate > 5.00`, hub otomatis menjadi tidak terverifikasi (`is_verified = false`).
-4. **Pantau buku besar escrow** (`/admin/escrow-ledger`):
-   - Lihat ledger payout (FARMER/GAPOKTAN/PLATFORM_FEE), nominal, status (`HELD_IN_ESCROW/PROCESSING/COMPLETED/FAILED`), ID disbursement Xendit, waktu pencairan.
-   - Filter status tersedia via query `payout_status` (UI saat ini juga melakukan filter sisi klien).
+### 4. Petani melengkapi akun dan menerbitkan panen
 
-### 2. Gapoktan / Hub (`gapoktan_admin`)
+Petani mengisi **Rekening Pencairan** (`/farmer/payout-account`) sebelum membuat listing: detail bank, luas lahan, spesialisasi komoditas, dan Mitra Hub Gapoktan terverifikasi. Jarak ke Hub ditampilkan dalam kilometer bila koordinat tersedia.
 
-Tujuan: menerima setoran panen, memastikan mutu, mengirim ke buyer, dan menerima komisi.
+Di `/farmer/listings/create`, Petani menerbitkan kuota total estimasi panen, misalnya 500 kg, beserta komoditas, tanggal panen, dan harga petani per kg. Kuota listing menjadi pasokan yang dapat dipesan beberapa kali.
 
-1. **Login** di `/login` (redirect ke `/gapoktan/stock-incoming`).
-2. **Pantau stok masuk** (`/gapoktan/stock-incoming`):
-   - Lihat order dengan status `PRE_ORDERED`, `HARVESTED`, `QC_VERIFIED` milik hub (petani, komoditas, qty, buyer, tanggal estimasi panen).
-3. **Inspeksi QC** (`/gapoktan/qc-inspection`):
-   - Pilih order (status `PRE_ORDERED`/`HARVESTED`), isi berat (gross/Grade A/Grade B/reject), catatan, dan unggah foto timbangan.
-   - Submit QC (POST `gapoktan.orders.qc`). Validasi: Grade A >= quantity order; order belum punya QC; status valid. Status menjadi `QC_VERIFIED`.
-4. **Kelola pengiriman** (`/gapoktan/deliveries` dan detail `/gapoktan/deliveries/{order}`):
-   - Tandai dalam perjalanan (POST `gapoktan.orders.in-transit`) untuk order `QC_VERIFIED` -> `IN_TRANSIT`.
-   - Unggah Proof of Delivery (POST `gapoktan.orders.deliver`): nama kurir, nama penerima, koordinat GPS, foto POD. Validasi status `QC_VERIFIED`/`IN_TRANSIT`. Status menjadi `DELIVERED`, `delivered_at` dicatat (memulai jendela sengketa 12 jam).
-5. **Lihat laporan komisi** (`/gapoktan/commission-report`):
-   - Ringkasan komisi selesai/ditahan, `dispute_rate`, info rekening hub, dan riwayat payout.
-6. **Perbarui profil hub** (PUT `gapoktan.profile.update`):
-   - Alamat hub, kode bank (BCA/BRI/BNI/MANDIRI/BSI/CIMB), nomor & nama pemilik rekening.
+### 5. Buyer mengatur profil, memilih katalog, dan membuat beberapa pre-order
 
-### 3. Petani (`farmer`)
+Buyer melengkapi **Profil Bisnis** (`/buyer/profile`), termasuk alamat pengiriman dan koordinat GPS. Di **Katalog Panen** (`/buyer/catalog`), Buyer dapat membuat beberapa pre-order dari listing aktif. Checkout membuat order `PENDING_PAYMENT`, mengurangi sisa kuota secara terkunci, dan membuka invoice Xendit lewat tombol **Lanjut Bayar via Xendit** di tab baru (`target="_blank"`). Pembayaran yang dikonfirmasi webhook Xendit mengubah order menjadi `PRE_ORDERED` dan mencatat alokasi escrow.
 
-Tujuan: menjual panen secara pre-order dengan harga transparan dan menerima pencairan aman.
+Invoice hanya menawarkan kanal yang mendukung refund otomatis: **QRIS, DANA, GOPAY, SHOPEEPAY, dan CARDS**. Buyer hanya boleh membatalkan order berstatus `PENDING_PAYMENT`; pembatalan mengembalikan kuota. Order yang sudah dibayar tidak dapat dibatalkan sepihak, untuk melindungi pasokan dan modal kerja Petani. Order berbayar dilanjutkan ke pemenuhan atau penyelesaian sengketa.
 
-1. **Login** di `/login` (redirect ke `/farmer/dashboard`).
-2. **Lengkapi profil & rekening payout** (`/farmer/payout-account`, PUT):
-   - Isi hub terverifikasi (saat pertama kali), luas lahan, spesialisasi komoditas, bank, nomor & nama pemilik rekening. Wajib sebelum membuat listing.
-3. **Buat jadwal/listing panen** (`/farmer/listings/create`, POST):
-   - Isi komoditas, tanggal estimasi panen (>= hari ini), kuota kg, harga petani/kg.
-   - Sistem menghitung otomatis: `hub_fee = 10%`, `platform_fee = 5%`, `b2b_price = farmer + hub + platform`; `remaining_stock = total`.
-4. **Kelola listing** (dashboard `/farmer/dashboard`):
-   - Lihat statistik (escrow ditahan, payout selesai, listing aktif, total kuota).
-   - Edit listing ACTIVE (PUT) — kuota baru tidak boleh kurang dari qty yang sudah dipesan; harga/fee dihitung ulang.
-   - Batalkan listing (POST) bila tidak ada pre-order aktif.
-5. **Pantau order masuk** (`/farmer/orders`):
-   - Lihat order untuk listing miliknya (buyer, qty, nilai, status, status payout).
-6. **Konfirmasi panen siap setor** (POST `farmer.orders.mark-harvested`):
-   - Hanya untuk order miliknya dengan status `PRE_ORDERED` -> menjadi `HARVESTED` (sinyal ke hub untuk QC).
+### 6. Petani mengonfirmasi panen dan setor ke Hub
 
-### 4. Buyer B2B (`buyer`)
+Petani membuka **Pesanan Masuk** (`/farmer/orders`) dan memilih **Konfirmasi Setor** untuk order berbayar (`PRE_ORDERED`). Dalam MVP/demo, konfirmasi setor fleksibel dan tidak dibatasi kalender. Rencana produksi adalah menerapkan jendela panen H-7 sebelum tanggal estimasi panen.
 
-Tujuan: mengamankan pasokan dengan pre-order, membayar aman via escrow, dan memverifikasi penerimaan.
+### 7. Hub melakukan QC, pengiriman, dan POD untuk tiap order
 
-1. **Register/Login** (`/register`, `/login`; redirect ke `/buyer/catalog`).
-2. **Lengkapi profil bisnis** (`/buyer/profile`, PUT):
-   - Nama bisnis, tipe (CAFE/RESTAURANT/CATERING/HOTEL/RETAIL), alamat outlet, koordinat lat/long, nama & telepon PIC.
-3. **Jelajah katalog** (`/buyer/catalog`):
-   - Lihat listing ACTIVE dengan stok > 0 (komoditas, hub, petani, tanggal panen, sisa stok, harga B2B). Filter `commodity`/`q` tersedia.
-4. **Buat pre-order / checkout** (POST `buyer.pre-orders.store`):
-   - Pilih listing + qty. Sistem memvalidasi stok secara atomik (`lockForUpdate`), menghitung total (farmer + hub + platform), membuat order `PENDING_PAYMENT`, mengunci stok (`remaining_stock_kg` berkurang; jadi `FULLY_BOOKED` bila habis), membuat invoice Xendit, lalu redirect ke URL pembayaran.
-5. **Pembayaran (Sandbox)**:
-   - Setelah pembayaran sukses, Xendit memanggil webhook (`POST /api/webhooks/xendit`) dengan token valid + status `PAID`. Sistem membuat ledger escrow (FARMER/GAPOKTAN/PLATFORM_FEE) dan mengubah order menjadi `PRE_ORDERED`.
-6. **Pantau pesanan** (`/buyer/orders`, detail `/buyer/orders/{order}`):
-   - Lihat status, rincian harga, QC report, dan bukti pengiriman.
-7. **Konfirmasi penerimaan** (POST `buyer.orders.confirm`) untuk order `DELIVERED`:
-   - Order menjadi `COMPLETED`; sistem memicu pencairan escrow ke petani & hub via Xendit.
-8. **Ajukan sengketa** (POST `buyer.orders.dispute`) untuk order `DELIVERED` dalam **12 jam** sejak `delivered_at`:
-   - Isi kategori (QUALITY_MISMATCH/QUANTITY_SHORTAGE/DAMAGED_GOODS/LATE_DELIVERY), deskripsi, foto bukti. Order menjadi `DISPUTED`; dana tetap ditahan sampai keputusan admin.
-9. **Lihat riwayat** (`/buyer/history`): order `COMPLETED`.
+**Stok Masuk** (`/gapoktan/stock-incoming`) dan **Inspeksi QC** (`/gapoktan/qc-inspection`) bekerja per order. Batch yang ditimbang adalah batch untuk order tersebut; berat bruto mencerminkan jumlah aktual batch yang disetor, bukan keseluruhan kuota listing. Hub menyimpan QC beserta foto inspeksi nyata, lalu order menjadi `QC_VERIFIED`.
 
-## Catatan Teknis / Demo
+Hub mengelola pengiriman di `/gapoktan/deliveries`, mengirim order, dan mengunggah foto Proof of Delivery (POD). Setelah POD disimpan, order berstatus `DELIVERED` dan waktu pengiriman memulai jendela pemeriksaan Buyer selama 12 jam.
 
-- **Mode pembayaran:** integrasi Xendit saat ini menggunakan **mode Sandbox** (belum production). Endpoint invoice/disbursement/refund memakai API Xendit; pastikan `XENDIT_SECRET_KEY` dan `XENDIT_WEBHOOK_TOKEN` diisi untuk uji end-to-end pembayaran.
-- **Auto-release escrow:** command `escrow:auto-release` (terjadwal tiap jam, `withoutOverlapping`) menyelesaikan order `DELIVERED` yang sudah lewat 12 jam tanpa sengketa dan memicu disbursement; juga memproses ulang order `COMPLETED` yang pencairannya belum selesai (kecuali kasus refund yang belum punya refund id).
-- **Keamanan/validasi penting (aktual):** role middleware; ownership check (buyer/petani/hub hanya boleh aksi order miliknya); validasi file upload (jpg/jpeg/png/webp, max 5MB); idempotency/locking pada operasi kritikal (stok, QC, POD, dispute, webhook, disbursement); bank code dibatasi whitelist.
-- **Data seeded:** mencakup akun demo semua role dan order dengan berbagai status (`PENDING_PAYMENT`, `PRE_ORDERED`, `HARVESTED`, `QC_VERIFIED`, `IN_TRANSIT`, `DELIVERED`, `DISPUTED`, `COMPLETED`, `CANCELLED`) untuk kebutuhan demo.
-- **Data deployment demo:** katalog buyer menampilkan **10 Batch Aktif** (termasuk Wortel, Wortel Brastagi, Tomat, Buncis Kenya); contoh kode order petani: `TR-20261202-0008` dan `TR-20261202-0009`. Angka ini mengikuti data deployment, bukan jumlah seeder lokal.
-- **Keterbatasan demo yang diketahui:** `dispute_rate` di seeder bisa tertimpa saat sengketa diputus (karena dihitung ulang dari data aktual); ada kasus seed QC yang sengaja/berisiko tidak konsisten untuk bahan uji (lihat `docs/QA_TEST_PLAN.md`).
+### 8. Buyer memeriksa barang atau mengajukan komplain
+
+Dalam 12 jam setelah `DELIVERED`, Buyer dapat **Konfirmasi Barang Sesuai** atau **Ajukan Komplain** dengan alasan dan foto bukti. Jika tidak ada tindakan sampai jendela berakhir, scheduler auto-release menyelesaikan order dan melepaskan escrow ke Petani dan Hub.
+
+### 9. Admin memutuskan sengketa dan moderasi Hub
+
+Di **Resolusi Sengketa** (`/admin/disputes`), Admin membandingkan foto QC dengan bukti komplain. Admin memilih **Partial Refund** (maksimum 50%, memicu refund Xendit) atau **Tolak Komplain** (payout penuh kepada Petani dan Hub). Refund yang diputuskan mengurangi bagian escrow Petani/Hub secara proporsional sebelum sisa payout diproses.
+
+`dispute_rate` dihitung sebagai `round((jumlah sengketa RESOLVED_REFUND / jumlah order terkirim) * 100, 2)`. Komplain yang ditolak tidak masuk pembilang, tetapi penyelesaiannya tetap memicu penghitungan ulang. Tanpa syarat minimum jumlah order, nilai **lebih dari 5.00%** otomatis mengatur `is_verified = false` dan `verification_status = 'pending'`, sehingga menu operasional Hub terkunci sampai Admin meninjau dan memverifikasi kembali. Mengaktifkan kembali Hub tidak menghapus `dispute_rate`; nilainya tetap menjadi rekam historis sampai dihitung ulang.
+
+### 10. Transparansi finansial
+
+| Role | Halaman | Rincian |
+|---|---|---|
+| Petani | **Riwayat Payout** (`/farmer/payouts`) | Detail bruto, potongan refund, payout bersih, bank, referensi/status Xendit |
+| Hub | **Laporan Komisi** (`/gapoktan/commission-report`) | Detail komisi bruto, potongan refund, komisi bersih, status |
+| Admin | **Buku Besar Escrow** (`/admin/escrow-ledger`) | Status `HELD_IN_ESCROW`, `PROCESSING`, `COMPLETED`, `FAILED` |
+| Buyer | **Pesanan Saya** (`/buyer/orders`) | Detail invoice, nilai refund, dan status order |
+
+Payout berstatus `PROCESSING` berarti instruksi disbursement sedang diproses Xendit. Status berubah menjadi `COMPLETED` setelah webhook settlement Xendit mengonfirmasi pencairan.
+
+## Q&A / Arsitektur Bisnis
+
+**Bagaimana auto-moderasi Hub bekerja?** `dispute_rate = round((RESOLVED_REFUND disputes / delivered orders) * 100, 2)`. Nilai strict `> 5.00%` tanpa minimum order otomatis mengubah `is_verified` menjadi false dan status verifikasi menjadi pending. Komplain ditolak tidak menaikkan pembilang, namun tetap memicu hitung ulang.
+
+**QC dilakukan untuk semua kuota panen sekaligus?** Tidak. QC, berat bruto, dan foto dicatat per order/batch yang disetor. Kuota listing adalah total estimasi pasokan yang bisa dipesan dalam beberapa order.
+
+**Kapan Buyer dapat membatalkan, dan kanal pembayaran apa yang tersedia?** Pembatalan hanya saat `PENDING_PAYMENT`. Order yang sudah dibayar harus dipenuhi atau diselesaikan lewat sengketa. Xendit dibatasi ke QRIS, DANA, GOPAY, SHOPEEPAY, dan CARDS agar refund otomatis didukung.
+
+**Apa beda `PROCESSING` dan `COMPLETED` pada payout?** `PROCESSING` menandakan Xendit sedang memproses disbursement; webhook settlement yang mengonfirmasi payout mengubahnya ke `COMPLETED`.
+
+**Apakah konfirmasi setor Petani dibatasi H-7?** Belum pada MVP/demo; prosesnya fleksibel. Jendela H-7 sebelum estimasi panen adalah peningkatan yang direncanakan untuk produksi.
+
+## Catatan Demo
+
+- Xendit berjalan dalam mode Sandbox; checkout, webhook, refund, dan payout end-to-end memerlukan konfigurasi `XENDIT_SECRET_KEY` dan `XENDIT_WEBHOOK_TOKEN`.
+- Order dapat berstatus `PENDING_PAYMENT`, `PRE_ORDERED`, `HARVESTED`, `QC_VERIFIED`, `IN_TRANSIT`, `DELIVERED`, `DISPUTED`, `COMPLETED`, atau `CANCELLED`.
+- Auto-release escrow berjalan melalui command terjadwal `escrow:auto-release` untuk order `DELIVERED` tanpa sengketa setelah 12 jam.
+- Detail setup lokal dan akun demo tersedia di [README](../README.md); matriks skenario QA tersedia di [QA_TEST_PLAN.md](QA_TEST_PLAN.md).

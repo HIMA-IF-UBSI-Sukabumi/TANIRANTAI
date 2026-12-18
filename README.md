@@ -15,6 +15,12 @@ Platform **B2B pre-order hasil pertanian** yang menghubungkan petani, Gapoktan (
 - **Sengketa terkendali** — jendela komplain 12 jam pasca-delivery; keputusan admin memicu refund/pencairan sesuai aturan.
 - **Tata kelola hub** — verifikasi admin dan auto-suspend hub bila tingkat sengketa refund > 5%.
 
+## Alur Demo
+
+Landing page memperkenalkan manfaat untuk Pembeli B2B, Petani, dan Gapoktan Hub serta simulator harga: harga bersih Petani (100%) + komisi sortir/logistik Hub (+10%) + biaya platform dan escrow (+5%). Setelah registrasi dan verifikasi Hub, Petani melengkapi rekening pencairan dan menerbitkan kuota panen; Buyer mengatur profil bisnis, memilih beberapa listing, lalu membayar melalui invoice Xendit. Hub menerima setoran, menjalankan QC per order, mengirim barang, dan mengunggah POD. Buyer mengonfirmasi penerimaan atau mengajukan komplain dalam 12 jam; escrow kemudian dilepas atau diselesaikan oleh Admin.
+
+**Aturan transaksi:** order hanya dapat dibatalkan Buyer saat `PENDING_PAYMENT`. Invoice menggunakan kanal refund-capable Xendit: QRIS, DANA, GOPAY, SHOPEEPAY, dan CARDS. Order yang telah dibayar harus melalui pemenuhan atau penyelesaian sengketa.
+
 ## URL Demo
 
 **URL Demo:** _https://tanirantai.himaifubsismi.or.id/_
@@ -96,5 +102,5 @@ make logs         Ikuti log container
 
 ## Dokumentasi
 
-- [Peran & Alur Kerja](docs/ROLES_AND_FLOWS.md) — ringkasan, tech stack, alur per role, state machine, catatan teknis/demo.
+- [Peran, Alur & Q&A Arsitektur Bisnis](docs/ROLES_AND_FLOWS.md) — alur demo lengkap, detail bisnis per role, escrow, sengketa, payout, dan moderasi Hub.
 - [Rencana & Hasil QA](docs/QA_TEST_PLAN.md) — skenario uji, edge case, dan log eksekusi.
