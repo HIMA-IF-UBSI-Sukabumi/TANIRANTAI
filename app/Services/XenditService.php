@@ -28,6 +28,7 @@ class XenditService
                 'amount' => $amount,
                 'payer_email' => $payerEmail,
                 'description' => $description,
+                'payment_methods' => ['QRIS', 'DANA', 'GOPAY', 'SHOPEEPAY', 'CARDS'],
                 'success_redirect_url' => $successRedirectUrl,
             ])
             ->throw()

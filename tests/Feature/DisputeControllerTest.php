@@ -96,7 +96,10 @@ class DisputeControllerTest extends TestCase
         config(['services.xendit.webhook_token' => 'xnd_webhook_test_token']);
         Http::preventStrayRequests();
         Http::fake([
-            'api.xendit.co/refunds' => Http::response(['id' => 'refund_dispute_001']),
+            'api.xendit.co/v3/refunds' => Http::response([
+                'refund_id' => 'rfd-dispute-001',
+                'status' => 'PENDING',
+            ]),
             'api.xendit.co/disbursements' => Http::sequence()
                 ->push(['id' => 'farmer_payout_001', 'status' => 'ACCEPTED'])
                 ->push(['id' => 'hub_payout_001', 'status' => 'ACCEPTED']),
@@ -113,7 +116,7 @@ class DisputeControllerTest extends TestCase
             'id' => $dispute->id,
             'status' => 'RESOLVED_REFUND',
             'refund_amount_buyer' => '110.00',
-            'xendit_refund_id' => 'refund_dispute_001',
+            'xendit_refund_id' => 'rfd-dispute-001',
             'xendit_refund_status' => 'PENDING',
             'admin_notes' => 'Refund parsial disetujui.',
         ]);
@@ -140,16 +143,19 @@ class DisputeControllerTest extends TestCase
         ]);
 
         Http::assertSentCount(1);
-        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.xendit.co/refunds'
-            && $request['invoice_id'] === 'inv_dispute_order'
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.xendit.co/v3/refunds'
+            && $request->hasHeader('api-version', '2024-11-11')
+            && $request['reference_id'] === $dispute->getKey()
+            && $request['payment_id'] === 'py-dispute-order'
             && $request['amount'] === 110
-            && Str::isUuid($request->header('Idempotency-key')[0] ?? ''));
+            && $request['reason'] === 'REQUESTED_BY_CUSTOMER'
+            && $request['metadata']['order_id'] === $order->getKey());
 
         $this->withHeader('x-callback-token', 'xnd_webhook_test_token')
             ->postJson(route('webhooks.xendit'), [
                 'event' => 'refund.succeeded',
                 'data' => [
-                    'id' => 'refund_dispute_001',
+                    'refund_id' => 'rfd-dispute-001',
                     'status' => 'SUCCEEDED',
                 ],
             ])->assertOk()
@@ -180,6 +186,46 @@ class DisputeControllerTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_immediately_succeeded_v3_refund_starts_remaining_payouts(): void
+    {
+        [$buyer, $order] = $this->createOrder('DISPUTED', now()->subHour(), true);
+        $dispute = $this->createDispute($order, $buyer, 'PENDING_REVIEW');
+        $admin = User::factory()->create(['role' => 'admin']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'api.xendit.co/v3/refunds' => Http::response([
+                'refund_id' => 'rfd-dispute-succeeded',
+                'status' => 'SUCCEEDED',
+            ]),
+            'api.xendit.co/disbursements' => Http::sequence()
+                ->push(['id' => 'farmer_payout_succeeded', 'status' => 'ACCEPTED'])
+                ->push(['id' => 'hub_payout_succeeded', 'status' => 'ACCEPTED']),
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.disputes.resolve', $dispute), [
+            'decision' => 'RESOLVED_REFUND',
+            'refund_amount_buyer' => '100.00',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('disputes', [
+            'id' => $dispute->id,
+            'xendit_refund_id' => 'rfd-dispute-succeeded',
+            'xendit_refund_status' => 'SUCCEEDED',
+        ]);
+        $this->assertDatabaseHas('escrow_and_payout_ledgers', [
+            'pre_order_id' => $order->id,
+            'recipient_type' => 'FARMER',
+            'payout_status' => 'PROCESSING',
+        ]);
+        $this->assertDatabaseHas('escrow_and_payout_ledgers', [
+            'pre_order_id' => $order->id,
+            'recipient_type' => 'GAPOKTAN',
+            'payout_status' => 'PROCESSING',
+        ]);
+
+        Http::assertSentCount(3);
+    }
+
     public function test_hub_remains_verified_when_dispute_rate_is_exactly_five_percent(): void
     {
         [$buyer, $order, $hub] = $this->createOrder('DISPUTED', now()->subHour(), true);
@@ -188,7 +234,10 @@ class DisputeControllerTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         Http::preventStrayRequests();
         Http::fake([
-            'api.xendit.co/refunds' => Http::response(['id' => 'refund_dispute_005']),
+            'api.xendit.co/v3/refunds' => Http::response([
+                'refund_id' => 'rfd-dispute-005',
+                'status' => 'PENDING',
+            ]),
             'api.xendit.co/disbursements' => Http::sequence()
                 ->push(['id' => 'farmer_payout_005', 'status' => 'ACCEPTED'])
                 ->push(['id' => 'hub_payout_005', 'status' => 'ACCEPTED']),
@@ -269,14 +318,15 @@ class DisputeControllerTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_refund_resolution_requires_the_original_xendit_invoice_id(): void
+    public function test_refund_resolution_requires_a_payment_id_not_only_an_invoice_id(): void
     {
-        [$buyer, $order] = $this->createOrder('DISPUTED', now()->subHour());
+        [$buyer, $order] = $this->createOrder('DISPUTED', now()->subHour(), true);
+        $order->update(['xendit_payment_id' => null]);
         $dispute = $this->createDispute($order, $buyer, 'PENDING_REVIEW');
         $admin = User::factory()->create(['role' => 'admin']);
         Http::preventStrayRequests();
         Http::fake([
-            'api.xendit.co/refunds' => Http::response(['id' => 'unexpected']),
+            'api.xendit.co/v3/refunds' => Http::response(['refund_id' => 'unexpected']),
             'api.xendit.co/disbursements' => Http::response(['id' => 'unexpected', 'status' => 'ACCEPTED']),
         ]);
 
@@ -293,20 +343,20 @@ class DisputeControllerTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_refund_resolution_rejects_an_amount_that_is_not_partial(): void
+    public function test_refund_resolution_rejects_an_amount_above_available_escrow(): void
     {
         [$buyer, $order] = $this->createOrder('DISPUTED', now()->subHour(), true);
         $dispute = $this->createDispute($order, $buyer, 'PENDING_REVIEW');
         $admin = User::factory()->create(['role' => 'admin']);
         Http::preventStrayRequests();
         Http::fake([
-            'api.xendit.co/refunds' => Http::response(['id' => 'unexpected']),
+            'api.xendit.co/v3/refunds' => Http::response(['refund_id' => 'unexpected']),
             'api.xendit.co/disbursements' => Http::response(['id' => 'unexpected', 'status' => 'ACCEPTED']),
         ]);
 
         $this->actingAs($admin)->post(route('admin.disputes.resolve', $dispute), [
             'decision' => 'RESOLVED_REFUND',
-            'refund_amount_buyer' => '2200.00',
+            'refund_amount_buyer' => '2200.01',
         ])->assertSessionHasErrors('refund_amount_buyer');
 
         $this->assertDatabaseHas('disputes', [
@@ -323,7 +373,7 @@ class DisputeControllerTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         Http::preventStrayRequests();
         Http::fake([
-            'api.xendit.co/refunds' => Http::response(['message' => 'Refund failed'], 500),
+            'api.xendit.co/v3/refunds' => Http::response(['message' => 'Refund failed'], 500),
             'api.xendit.co/disbursements' => Http::response(['id' => 'unexpected', 'status' => 'ACCEPTED']),
         ]);
 
@@ -409,6 +459,7 @@ class DisputeControllerTest extends TestCase
             'grand_total' => '2300.00',
             'status' => $status,
             'xendit_invoice_id' => $withInvoiceId ? 'inv_dispute_order' : null,
+            'xendit_payment_id' => $withInvoiceId ? 'py-dispute-order' : null,
             'delivered_at' => $deliveredAt ?? now()->subHour(),
         ]);
         EscrowAndPayoutLedger::query()->create([
